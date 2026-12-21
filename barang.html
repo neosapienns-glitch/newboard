@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master Barang — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .barang-table-scroll {
+    max-height: 348px;
+    min-height: 220px;
+    overflow-y: auto;
+  }
+  @media (max-width: 640px) {
+    .barang-desktop-only { display: none; }
+    .pos-table th, .pos-table td { padding: 11px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Inventaris &amp; HPP</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Master <span style="color:var(--orange)">Inventaris Barang</span>
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Kelola barang jadi siap jual, bahan baku produksi, aturan konversi Bal/Pack/Pcs, serta batas stok minimum.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <button type="button" onclick="bukaModal()" class="btn text-[13px] px-5 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="package-plus" class="w-4 h-4"></i>
+          <span>Tambah Barang</span>
+        </button>
+        <a href="stok_masuk.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i>
+          <span>Stok Masuk</span>
+        </a>
+        <a href="stok_opname.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+          <span>Stok Opname</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2.5">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[200px]">
+        <div class="text-[11px]" style="color:#b8d1c7">Total Jenis Barang</div>
+        <div class="text-[22px] font-semibold text-white mt-0.5"><span id="hero-total-barang">0</span> Item</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)">
+          <span id="hero-jadi-count">0</span> Barang Jadi · <span id="hero-kritis-count">0</span> Menipis
+        </div>
+      </div>
+      <a href="laporan.html?tab=kartuStok" class="text-[12px] font-medium hover:underline inline-flex items-center gap-1" style="color:var(--mint)">
+        Buka Kartu Stok <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+  </section>
+
+  <!-- TABLE CARD -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="seg" id="kat-seg" role="tablist" aria-label="Filter Kategori">
+          <button type="button" class="on" data-kat="">Semua</button>
+          <button type="button" data-kat="Barang Jadi">Barang Jadi</button>
+          <button type="button" data-kat="Bahan Baku">Bahan Baku</button>
+        </div>
+        <select id="filterKategori" class="hidden" onchange="muatBarang()">
+          <option value="">-- Semua Kategori --</option>
+          <option value="Barang Jadi">Barang Jadi Siap Jual</option>
+          <option value="Bahan Baku">Bahan Baku</option>
+        </select>
+        <select id="filterSupplier" onchange="muatBarang()" class="input-field py-2 pl-3 pr-8 text-[12px] w-auto min-w-[160px]">
+          <option value="">-- Semua Supplier --</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="input-wrap flex-1 sm:w-[220px]">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+          <input id="searchBarang" type="text" class="input-field py-2 text-[13px]" placeholder="Cari kode atau nama..." oninput="renderTabelBarang()">
+        </div>
+        <button type="button" onclick="bukaModal()" class="btn px-4 py-2 text-[12px] flex-shrink-0" style="background:var(--dg);color:#fff">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Barang</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="pos-table-wrap barang-table-scroll">
+      <table id="tabelBarang" class="pos-table">
+        <thead>
+          <tr>
+            <th class="barang-desktop-only">Kode</th>
+            <th>Nama Barang</th>
+            <th class="barang-desktop-only">Kategori</th>
+            <th class="barang-desktop-only">Supplier</th>
+            <th class="barang-desktop-only">Modal / Bal</th>
+            <th>Stok Fisik</th>
+            <th class="barang-desktop-only">Stok Min</th>
+            <th class="barang-desktop-only text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="isiTabelBarang">
+          <tr><td colspan="8" class="text-center py-8" style="color:var(--ts)">Memuat data barang...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+
+  <!-- Card 1: Ringkasan Stok & Kritis -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-semibold">Status Inventaris</h3>
+      <span class="badge-pill badge-danger" id="aside-kritis-badge">0 menipis</span>
+    </div>
+    <p class="text-[11px] mb-4" style="color:var(--ts)">Perbandingan stok aman dan barang di bawah batas minimum</p>
+    <div class="space-y-3" id="stok-summary-bars"></div>
+  </div>
+
+  <!-- Card 2: Pintasan Terkait -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-semibold">Pintasan Terkait</h3>
+      <a href="laporan.html?tab=kartuStok" class="text-[12px] font-medium hover:underline" style="color:var(--dg)">Kartu Stok</a>
+    </div>
+    <div class="space-y-1">
+      <a href="stok_masuk.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="arrow-down-to-line" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Input Stok Masuk</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Catat penerimaan barang dari supplier</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="stok_opname.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--beige);color:var(--dg)"><i data-lucide="clipboard-check" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Stok Opname</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Sesuaikan stok sistem dengan fisik</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="harga_agen.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="tags" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Setting Harga Khusus</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Atur harga jual agen per item</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+
+</aside>
+</div>
+
+<!-- MODAL PILIHAN AKSI -->
+<div id="modalAksi" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="txtNamaBarangAksi">
+  <div class="card-static w-full max-w-[340px] p-6 text-center">
+    <div class="w-11 h-11 rounded-2xl mx-auto mb-3 grid place-items-center" style="background:var(--soft);color:var(--dg)">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+    </div>
+    <h3 class="text-[17px] font-semibold">Pilihan Aksi</h3>
+    <p id="txtNamaBarangAksi" class="text-[13px] mt-1 mb-5 font-medium" style="color:var(--ts)"></p>
+    <div class="flex flex-col gap-2.5">
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:var(--mint);color:var(--dg)" onclick="pilihAksiEdit()">
+        <i data-lucide="pencil" class="w-4 h-4"></i> Edit Data
+      </button>
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:#fdf0ea;color:#9a3b1b" onclick="pilihAksiHapus()">
+        <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus Data
+      </button>
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)" onclick="tutupModalAksi()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETAIL BARANG (mobile) -->
+<div id="modalDetailBarang" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailNamaBarang">
+  <div class="card-static w-full max-w-[500px] p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="detailNamaBarang" class="text-[17px] font-semibold truncate">Detail Barang</h3>
+      <button type="button" onclick="tutupDetailBarang()" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition" aria-label="Tutup detail">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="detailBarangGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5"></div>
+    <div class="flex gap-2">
+      <button type="button" onclick="tutupDetailBarang()" class="btn flex-1 py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)">Tutup</button>
+      <button type="button" onclick="editDetailBarang()" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--dg);color:#fff">
+        <i data-lucide="pencil" class="w-4 h-4"></i> Edit
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL INPUT / EDIT BARANG -->
+<div id="modalBarang" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="card-static w-full max-w-[520px] p-6 max-h-[92vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl grid place-items-center" style="background:var(--soft);color:var(--dg)">
+          <i data-lucide="package" class="w-4 h-4"></i>
+        </div>
+        <h3 id="modalTitle" class="text-[17px] font-semibold">Input Barang Baru</h3>
+      </div>
+      <button type="button" onclick="tutupModal()" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition" aria-label="Tutup">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="space-y-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="inKode" class="block text-[12px] font-medium mb-1">Kode Barang</label>
+          <input type="text" id="inKode" readonly class="input-field pl-4 font-mono text-[13px] opacity-80 cursor-not-allowed">
+        </div>
+        <div>
+          <label for="inKategori" class="block text-[12px] font-medium mb-1">Kategori Barang *</label>
+          <select id="inKategori" class="input-field pl-4" onchange="updateKodeOtomatis()">
+            <option value="Barang Jadi">Barang Jadi Siap Jual</option>
+            <option value="Bahan Baku">Bahan Baku</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="inNama" class="block text-[12px] font-medium mb-1">Nama Barang / Produk *</label>
+        <input type="text" id="inNama" class="input-field pl-4" placeholder="Contoh: Aromanis B12">
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="inSupplier" class="block text-[12px] font-medium mb-1">Supplier Asal *</label>
+          <select id="inSupplier" class="input-field pl-4"><option value="">-- Pilih Supplier Asal --</option></select>
+        </div>
+        <div>
+          <label for="inHarga" class="block text-[12px] font-medium mb-1">Harga Beli Dasar (Modal) *</label>
+          <input type="text" id="inHarga" class="input-field pl-4" placeholder="0" oninput="formatRibuan(this)">
+        </div>
+      </div>
+
+      <div>
+        <label for="inSatuanJenis" class="block text-[12px] font-medium mb-1">Jenis Satuan Stok *</label>
+        <select id="inSatuanJenis" class="input-field pl-4" onchange="toggleFormSatuan()">
+          <option value="pcs">Unit / Kemasan (Bal, Pack, Pcs)</option>
+          <option value="lembar">Lembaran / Label (Pack, Lembar)</option>
+          <option value="kg">Berat (Kg)</option>
+        </select>
+      </div>
+
+      <div id="wrapperKonversiPcs" class="rounded-2xl p-3.5 border border-[#e6ede9]" style="background:#f5f8f6">
+        <div class="text-[11px] font-semibold uppercase mb-2" style="color:var(--dg)" id="labelKonversiJudul">Aturan Konversi Kemasan</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inIsiPack" class="block text-[11px] font-medium mb-1" id="lblBox1">1 Bal = (Pack):</label>
+            <input type="number" id="inIsiPack" value="10" class="input-field pl-3 py-2 text-[13px] bg-white">
+          </div>
+          <div>
+            <label for="inIsiPcs" class="block text-[11px] font-medium mb-1" id="lblBox2">1 Pack = (Pcs):</label>
+            <input type="number" id="inIsiPcs" value="12" class="input-field pl-3 py-2 text-[13px] bg-white">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="inStokMin" id="labelStokMin" class="block text-[12px] font-medium mb-1">Stok Minimum (Bal)</label>
+          <input type="number" id="inStokMin" placeholder="0" min="0" step="any" class="input-field pl-4">
+        </div>
+        <div>
+          <label for="inStok" id="labelStokFisik" class="block text-[12px] font-medium mb-1">Stok Fisik (Bal)</label>
+          <input type="number" id="inStok" placeholder="0" min="0" step="any" class="input-field pl-4">
+        </div>
+      </div>
+      <p id="hintStokMin" class="text-[11px]" style="color:var(--ts)">Stok minimum dan stok fisik diisi dalam Bal. Sistem otomatis mengonversinya ke Pcs.</p>
+
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" onclick="tutupModal()" class="btn flex-1 py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)">Tutup</button>
+        <button type="button" id="btnSimpan" onclick="simpanBarang()" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  getPageCache,
+  setPageCache,
+  escapeHtml,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'barang',
+  pageBadge: 'Master Barang',
+  pageSubtitle: 'Inventaris produk jadi, bahan baku & konversi stok',
+  onLogout: doLogout
+});
+
+let editId = null;
+let tokoIdGlobal = null;
+let listSupplierCache = [];
+let listBarangAll = [];
+let listBarangCache = [];
+let selectedAksiId = null;
+let selectedDetailBarangId = null;
+let activePreviewId = null;
+
+function showModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+['modalBarang', 'modalAksi', 'modalDetailBarang'].forEach((id) => {
+  document.getElementById(id).addEventListener('click', (e) => {
+    if (e.target.id === id) hideModal(id);
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    hideModal('modalBarang');
+    hideModal('modalAksi');
+    hideModal('modalDetailBarang');
+  }
+});
+
+document.getElementById('kat-seg').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.getElementById('kat-seg').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('filterKategori').value = btn.dataset.kat;
+    muatBarang();
+  });
+});
+
+function formatRibuan(input) {
+  let val = input.value.replace(/[^0-9]/g, '');
+  input.value = val ? parseInt(val, 10).toLocaleString('id-ID') : '';
+}
+function parseRupiah(str) { return str ? parseInt(str.toString().replace(/\./g, ''), 10) || 0 : 0; }
+
+function toggleFormSatuan() {
+  const jenis = document.getElementById('inSatuanJenis').value;
+  const boxKonversi = document.getElementById('wrapperKonversiPcs');
+  const lblBox1 = document.getElementById('lblBox1');
+  const lblBox2 = document.getElementById('lblBox2');
+  const labelStok = document.getElementById('labelStokFisik');
+  const labelStokMin = document.getElementById('labelStokMin');
+  const hintStokMin = document.getElementById('hintStokMin');
+  const containerPack = lblBox1.parentElement;
+
+  if (jenis === 'kg') {
+    boxKonversi.style.display = 'none';
+    labelStok.innerText = 'Stok Fisik (Kg)';
+    labelStokMin.innerText = 'Stok Minimum (Kg)';
+    hintStokMin.innerText = 'Stok minimum dan stok fisik diisi dalam Kg.';
+  } else if (jenis === 'lembar') {
+    boxKonversi.style.display = 'block';
+    containerPack.style.display = 'none';
+    lblBox2.innerText = '1 Pack isi (Lembar):';
+    labelStok.innerText = 'Stok Fisik (Pack)';
+    labelStokMin.innerText = 'Stok Minimum (Pack)';
+    hintStokMin.innerText = 'Stok minimum dan stok fisik diisi dalam Pack. Sistem otomatis mengonversinya ke Lembar.';
+  } else {
+    boxKonversi.style.display = 'block';
+    containerPack.style.display = 'block';
+    lblBox1.innerText = '1 Bal = (Pack):';
+    lblBox2.innerText = '1 Pack = (Pcs):';
+    labelStok.innerText = 'Stok Fisik (Bal)';
+    labelStokMin.innerText = 'Stok Minimum (Bal)';
+    hintStokMin.innerText = 'Stok minimum dan stok fisik diisi dalam Bal. Sistem otomatis mengonversinya ke Pcs.';
+  }
+}
+
+function konversiStokMinimumKeDasar(nilaiKemasan, jenis, isiPack, isiPcs) {
+  const nilai = Number(nilaiKemasan) || 0;
+  if (jenis === 'kg') return nilai;
+  if (jenis === 'lembar') return nilai * (Number(isiPcs) || 1);
+  return nilai * (Number(isiPack) || 1) * (Number(isiPcs) || 1);
+}
+
+function konversiStokMinimumDariDasar(nilaiDasar, jenis, isiPack, isiPcs) {
+  const nilai = Number(nilaiDasar) || 0;
+  if (jenis === 'kg') return nilai;
+  if (jenis === 'lembar') return nilai / (Number(isiPcs) || 1);
+  return nilai / ((Number(isiPack) || 1) * (Number(isiPcs) || 1));
+}
+
+function formatStokFisikRingkas(nilaiAngka, barang) {
+  const total = Number(nilaiAngka) || 0;
+  const jenis = barang.satuan_jenis || 'pcs';
+  if (jenis === 'kg') return `${total.toLocaleString('id-ID')} Kg`;
+  if (jenis === 'lembar') {
+    const perPack = Number(barang.isi_pcs) || 1;
+    return `${(total / perPack).toLocaleString('id-ID', { maximumFractionDigits: 3 })} Pack`;
+  }
+  const perBal = (Number(barang.isi_pack) || 1) * (Number(barang.isi_pcs) || 1);
+  return `${(total / perBal).toLocaleString('id-ID', { maximumFractionDigits: 3 })} Bal`;
+}
+
+function formatRincianStok(nilaiAngka, barang) {
+  const total = Number(nilaiAngka) || 0;
+  const jenis = barang.satuan_jenis || 'pcs';
+  if (jenis === 'kg') return `${total} Kg`;
+  if (jenis === 'lembar') {
+    const isiPack = Number(barang.isi_pcs) || 1;
+    const pack = Math.floor(total / isiPack);
+    const lembar = total % isiPack;
+    return `${total.toLocaleString('id-ID')} Lmb (${pack} Pk ${lembar} Lmb)`;
+  }
+  const isiPack = Number(barang.isi_pack) || 1;
+  const isiPcs = Number(barang.isi_pcs) || 1;
+  const jmlPerBal = isiPack * isiPcs || 1;
+  const bal = Math.floor(total / jmlPerBal);
+  const sisa = total % jmlPerBal;
+  const pack = Math.floor(sisa / isiPcs);
+  const pcs = sisa % isiPcs;
+  return `${total.toLocaleString('id-ID')} Pcs (${bal} Bal ${pack} Pk ${pcs} Pcs)`;
+}
+
+async function generateKodeBarang(kategori) {
+  const prefix = kategori === 'Bahan Baku' ? 'BB' : 'BJ';
+  const { data } = await _supabase.from('barang').select('kode_barang').eq('toko_id', tokoIdGlobal);
+  if (!data || data.length === 0) return `${prefix}-0001`;
+  let maxNum = 0;
+  data.forEach((item) => {
+    if (item.kode_barang && item.kode_barang.startsWith(`${prefix}-`)) {
+      const num = parseInt(item.kode_barang.replace(`${prefix}-`, ''), 10) || 0;
+      if (num > maxNum) maxNum = num;
+    }
+  });
+  return `${prefix}-${String(maxNum + 1).padStart(4, '0')}`;
+}
+
+async function updateKodeOtomatis() {
+  if (!editId) {
+    const kat = document.getElementById('inKategori').value;
+    document.getElementById('inKode').value = await generateKodeBarang(kat);
+  }
+}
+
+async function bukaModal() {
+  editId = null;
+  document.getElementById('modalTitle').textContent = 'Input Barang Baru';
+  document.getElementById('inKategori').value = 'Barang Jadi';
+  document.getElementById('inKode').value = await generateKodeBarang('Barang Jadi');
+  document.getElementById('inNama').value = '';
+  document.getElementById('inSupplier').value = '';
+  document.getElementById('inHarga').value = '';
+  document.getElementById('inSatuanJenis').value = 'pcs';
+  document.getElementById('inIsiPack').value = '10';
+  document.getElementById('inIsiPcs').value = '12';
+  document.getElementById('inStokMin').value = '';
+  document.getElementById('inStok').value = '';
+  toggleFormSatuan();
+  showModal('modalBarang');
+  lucide.createIcons();
+}
+
+function tutupModal() {
+  hideModal('modalBarang');
+  muatBarang();
+}
+
+function bukaModalAksi(id) {
+  selectedAksiId = id;
+  const brg = listBarangCache.find((b) => String(b.id) === String(id));
+  document.getElementById('txtNamaBarangAksi').textContent = brg ? brg.nama_barang : 'Data Barang';
+  showModal('modalAksi');
+  lucide.createIcons();
+}
+function tutupModalAksi() { selectedAksiId = null; hideModal('modalAksi'); }
+
+function selectBarangRow(id) {
+  const brg = listBarangCache.find((b) => String(b.id) === String(id));
+  if (!brg) return;
+  activePreviewId = brg.id;
+  document.querySelectorAll('#isiTabelBarang tr[data-id]').forEach((tr) => {
+    tr.classList.toggle('row-selected', tr.dataset.id === String(id));
+  });
+  bukaDetailBarang(id);
+}
+
+function bukaDetailBarang(id) {
+  const barang = listBarangCache.find((item) => String(item.id) === String(id));
+  if (!barang) return;
+  selectedDetailBarangId = barang.id;
+  document.getElementById('detailNamaBarang').textContent = barang.nama_barang || 'Barang';
+  const jenis = barang.satuan_jenis || 'pcs';
+  let konversi = 'Satuan berat (Kg)';
+  if (jenis === 'lembar') konversi = `1 Pack = ${Number(barang.isi_pcs) || 1} Lembar`;
+  if (jenis === 'pcs') konversi = `1 Bal = ${Number(barang.isi_pack) || 1} Pack; 1 Pack = ${Number(barang.isi_pcs) || 1} Pcs`;
+
+  const fields = [
+    ['Kode barang', barang.kode_barang || '-'],
+    ['Kategori', barang.kategori || 'Barang Jadi'],
+    ['Supplier asal', barang.supplier || 'Umum'],
+    ['Harga beli dasar', `Rp ${Number(barang.harga_beli_dasar || 0).toLocaleString('id-ID')}`],
+    ['Stok fisik', formatStokFisikRingkas(barang.stok_sekarang, barang)],
+    ['Stok minimum', formatStokFisikRingkas(barang.stok_minimum, barang)],
+    ['Jenis satuan', jenis],
+    ['Konversi satuan', konversi]
+  ];
+  document.getElementById('detailBarangGrid').innerHTML = fields.map(([l, v]) => `
+    <div class="rounded-2xl p-3 border border-[#e6ede9]" style="background:#f9fbfa">
+      <div class="text-[11px] font-medium uppercase" style="color:var(--ts)">${escapeHtml(l)}</div>
+      <div class="text-[13px] font-semibold mt-0.5">${escapeHtml(v)}</div>
+    </div>
+  `).join('');
+  showModal('modalDetailBarang');
+  lucide.createIcons();
+}
+
+function tutupDetailBarang() { selectedDetailBarangId = null; hideModal('modalDetailBarang'); }
+async function editDetailBarang() { const id = selectedDetailBarangId; tutupDetailBarang(); if (id) await editBarang(id); }
+function pilihAksiEdit() { const id = selectedAksiId; tutupModalAksi(); if (id) editBarang(id); }
+function pilihAksiHapus() { const id = selectedAksiId; tutupModalAksi(); if (id) hapusBarang(id); }
+
+function updateBarangStats() {
+  const total = listBarangAll.length;
+  const jadi = listBarangAll.filter((b) => (b.kategori || 'Barang Jadi') === 'Barang Jadi').length;
+  const bahan = total - jadi;
+  const kritis = listBarangAll.filter((b) => Number(b.stok_sekarang || 0) <= Number(b.stok_minimum || 0)).length;
+  const aman = total - kritis;
+
+  document.getElementById('hero-total-barang').textContent = total;
+  document.getElementById('hero-jadi-count').textContent = jadi;
+  document.getElementById('hero-kritis-count').textContent = kritis;
+  document.getElementById('aside-kritis-badge').textContent = `${kritis} menipis`;
+
+  const items = [
+    { label: 'Stok Aman', count: aman, color: '#A7F3D0' },
+    { label: 'Stok Menipis', count: kritis, color: '#F2B074' },
+    { label: 'Barang Jadi', count: jadi, color: '#0D2B24' },
+    { label: 'Bahan Baku', count: bahan, color: '#bfe9d3' }
+  ];
+  document.getElementById('stok-summary-bars').innerHTML = items.map((it) => {
+    const pct = total > 0 ? Math.round((it.count / total) * 100) : 0;
+    return `
+      <div>
+        <div class="flex justify-between text-[12px] mb-1">
+          <span style="color:var(--ts)">${it.label}</span>
+          <span class="font-semibold">${it.count} (${pct}%)</span>
+        </div>
+        <div class="bar"><i style="width:${pct}%;background:${it.color}"></i></div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function muatSupplierDropdown() {
+  const { data: agenList } = await _supabase.from('agen').select('nama_agen, tipe_agen').eq('toko_id', tokoIdGlobal);
+  listSupplierCache = [];
+  (agenList || []).forEach((a) => {
+    const rawTipe = (a.tipe_agen || '').toLowerCase();
+    if (rawTipe.includes('supp') || rawTipe.includes('supl') || rawTipe.includes('pemasok')) {
+      listSupplierCache.push(a.nama_agen);
+    }
+  });
+  if (listSupplierCache.length === 0 && agenList) {
+    agenList.forEach((a) => listSupplierCache.push(a.nama_agen));
+  }
+  document.getElementById('inSupplier').innerHTML =
+    '<option value="">-- Pilih Supplier Asal --</option>' +
+    listSupplierCache.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  document.getElementById('filterSupplier').innerHTML =
+    '<option value="">-- Semua Supplier --</option>' +
+    listSupplierCache.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+}
+
+async function muatBarang() {
+  if (!tokoIdGlobal) return;
+  const { data } = await _supabase.from('barang').select('*').eq('toko_id', tokoIdGlobal).order('created_at', { ascending: false });
+  listBarangAll = data || [];
+  setPageCache('barang', listBarangAll);
+  updateBarangStats();
+  renderTabelBarang();
+}
+
+function renderTabelBarang() {
+  const filterSup = document.getElementById('filterSupplier').value;
+  const filterKat = document.getElementById('filterKategori').value;
+  const q = (document.getElementById('searchBarang').value || '').trim().toLowerCase();
+
+  listBarangCache = listBarangAll.filter((b) => {
+    if (filterSup && b.supplier !== filterSup) return false;
+    if (filterKat && (b.kategori || 'Barang Jadi') !== filterKat) return false;
+    if (q && !(b.nama_barang || '').toLowerCase().includes(q) && !(b.kode_barang || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('isiTabelBarang');
+  if (listBarangCache.length === 0) {
+    const colspan = window.matchMedia('(max-width: 640px)').matches ? 2 : 8;
+    tbody.innerHTML = `<tr><td colspan="${colspan}" class="text-center py-8" style="color:var(--ts)">Belum ada data barang yang cocok.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = listBarangCache.map((b) => {
+    const isKritis = Number(b.stok_sekarang || 0) <= Number(b.stok_minimum || 0);
+    const katVal = b.kategori || 'Barang Jadi';
+    const stokRingkas = formatStokFisikRingkas(b.stok_sekarang, b);
+    const stokMinRingkas = formatStokFisikRingkas(b.stok_minimum, b);
+    const idSafe = escapeHtml(b.id);
+    const isSel = String(activePreviewId) === String(b.id);
+
+    return `
+      <tr data-id="${idSafe}" class="${isSel ? 'row-selected' : ''}" onclick="selectBarangRow('${idSafe}')">
+        <td class="barang-desktop-only font-mono text-[12px]" style="color:var(--ts)">${escapeHtml(b.kode_barang || '-')}</td>
+        <td>
+          <div class="font-semibold text-[13px]" style="color:var(--dg)">${escapeHtml(b.nama_barang || 'Barang tanpa nama')}</div>
+          <div class="text-[11px] sm:hidden" style="color:var(--ts)">${escapeHtml(b.supplier || 'Umum')}</div>
+        </td>
+        <td class="barang-desktop-only"><span class="badge-pill ${katVal === 'Bahan Baku' ? 'badge-beige' : 'badge-soft'}">${escapeHtml(katVal)}</span></td>
+        <td class="barang-desktop-only text-[12px]">${escapeHtml(b.supplier || 'Umum')}</td>
+        <td class="barang-desktop-only font-medium">Rp ${Number(b.harga_beli_dasar || 0).toLocaleString('id-ID')}</td>
+        <td><span class="badge-pill ${isKritis ? 'badge-danger' : 'badge-mint'}">${escapeHtml(stokRingkas)}</span></td>
+        <td class="barang-desktop-only text-[12px]" style="color:var(--ts)">${escapeHtml(stokMinRingkas)}</td>
+        <td class="barang-desktop-only text-center" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="editBarang('${idSafe}')" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--soft)] transition" title="Edit">
+              <i data-lucide="pencil" class="w-3.5 h-3.5" style="color:var(--dg)"></i>
+            </button>
+            <button type="button" onclick="bukaModalAksi('${idSafe}')" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition" title="Aksi">
+              <i data-lucide="more-vertical" class="w-3.5 h-3.5" style="color:var(--ts)"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  lucide.createIcons();
+}
+
+async function editBarang(id) {
+  const { data } = await _supabase.from('barang').select('*').eq('id', id).single();
+  if (!data) return;
+  editId = data.id;
+  document.getElementById('modalTitle').textContent = 'Edit Data Barang';
+  document.getElementById('inKode').value = data.kode_barang || '';
+  document.getElementById('inNama').value = data.nama_barang;
+  document.getElementById('inKategori').value = data.kategori || 'Barang Jadi';
+  document.getElementById('inSupplier').value = data.supplier || '';
+  document.getElementById('inHarga').value = data.harga_beli_dasar ? parseInt(data.harga_beli_dasar, 10).toLocaleString('id-ID') : '';
+  document.getElementById('inSatuanJenis').value = data.satuan_jenis || 'pcs';
+  document.getElementById('inIsiPack').value = data.isi_pack || 10;
+  document.getElementById('inIsiPcs').value = data.isi_pcs || 12;
+  document.getElementById('inStokMin').value = konversiStokMinimumDariDasar(data.stok_minimum, data.satuan_jenis || 'pcs', data.isi_pack, data.isi_pcs);
+  document.getElementById('inStok').value = konversiStokMinimumDariDasar(data.stok_sekarang, data.satuan_jenis || 'pcs', data.isi_pack, data.isi_pcs);
+  toggleFormSatuan();
+  showModal('modalBarang');
+  lucide.createIcons();
+}
+
+async function simpanBarang() {
+  const btn = document.getElementById('btnSimpan');
+  const nama = document.getElementById('inNama').value.trim();
+  const supName = document.getElementById('inSupplier').value;
+  const kategoriVal = document.getElementById('inKategori').value;
+  if (!nama || !supName) {
+    showToast('Data belum lengkap', 'Nama barang dan Supplier asal wajib diisi.', 'var(--orange)');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan...';
+  try {
+    const customId = 'BRG-' + Date.now() + '-' + Math.floor(1000 + Math.random() * 9000);
+    const satuanJenisVal = document.getElementById('inSatuanJenis').value;
+    const payload = {
+      id: customId,
+      toko_id: tokoIdGlobal,
+      kode_barang: document.getElementById('inKode').value.trim(),
+      nama_barang: nama,
+      kategori: kategoriVal,
+      supplier: supName,
+      harga_beli_dasar: parseRupiah(document.getElementById('inHarga').value),
+      satuan_jenis: satuanJenisVal,
+      isi_pack: satuanJenisVal === 'lembar' ? 1 : (parseInt(document.getElementById('inIsiPack').value, 10) || 1),
+      isi_pcs: parseInt(document.getElementById('inIsiPcs').value, 10) || 1,
+      stok_minimum: konversiStokMinimumKeDasar(document.getElementById('inStokMin').value, satuanJenisVal, document.getElementById('inIsiPack').value, document.getElementById('inIsiPcs').value),
+      stok_sekarang: konversiStokMinimumKeDasar(document.getElementById('inStok').value, satuanJenisVal, document.getElementById('inIsiPack').value, document.getElementById('inIsiPcs').value)
+    };
+
+    let res;
+    if (editId) {
+      delete payload.id;
+      res = await _supabase.from('barang').update(payload).eq('id', editId);
+    } else {
+      res = await _supabase.from('barang').insert([payload]);
+    }
+    if (res.error) throw res.error;
+
+    const wasEdit = Boolean(editId);
+    if (wasEdit) activePreviewId = editId;
+    editId = null;
+    tutupModal();
+    showToast(wasEdit ? 'Barang diperbarui' : 'Barang ditambahkan', `${nama} berhasil disimpan.`, 'var(--mint)');
+  } catch (e) {
+    showToast('Gagal menyimpan', e.message, 'var(--orange)');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Simpan Data';
+  }
+}
+
+async function hapusBarang(id) {
+  if (!confirm('Yakin ingin menghapus barang ini secara permanen?')) return;
+  await _supabase.from('barang').delete().eq('id', id);
+  if (String(activePreviewId) === String(id)) {
+    activePreviewId = null;
+    renderAsideBarangPreview(null);
+  }
+  await muatBarang();
+  showToast('Barang dihapus', 'Data barang telah dihapus.', 'var(--mint)');
+}
+
+async function verifikasiSesi() {
+  const cached = getPageCache('barang');
+  if (Array.isArray(cached)) {
+    listBarangAll = cached;
+    updateBarangStats();
+    renderTabelBarang();
+  }
+
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  tokoIdGlobal = ctx.profile?.toko_id || null;
+  document.title = `Master Barang — ${ctx.shell.storeName}`;
+  applyShellToDom(ctx.shell, doLogout);
+
+  await muatSupplierDropdown();
+  await muatBarang();
+}
+
+verifikasiSesi();
+</script>
+</body>
+</html>

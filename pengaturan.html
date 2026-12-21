@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pengaturan Toko — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .tab-pill {
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #eef2f0;
+    color: var(--ts);
+    transition: all 0.25s ease;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-pill:hover { background: var(--soft); color: var(--dg); }
+  .tab-pill.active { background: var(--dg); color: #fff; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .logo-preview-box {
+    width: 96px;
+    height: 96px;
+    border: 2px dashed #cfe0d7;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #f9fbfa;
+  }
+  .logo-preview-box img { width: 100%; height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Konfigurasi Toko</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Pengaturan <span style="color:var(--orange)">Toko &amp; Tim</span>
+      </h1>
+      <p class="text-[12px] mt-1.5" style="color:#b8d1c7">
+        Kelola profil toko, kode pendaftaran karyawan, logo struk, ukuran kertas thermal, karyawan, dan armada pengiriman.
+      </p>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[210px]">
+        <div class="text-[11px]" style="color:#b8d1c7">Karyawan &amp; Armada</div>
+        <div class="text-[20px] font-semibold text-white mt-0.5"><span id="hero-kar-count">0</span> Staf · <span id="hero-arm-count">0</span> Armada</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)">Sinkron ke POS Kasir</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS CARD -->
+  <section class="card p-5 sm:p-6">
+    <div class="flex flex-wrap gap-2 mb-5 pb-3 border-b border-[#eef2f0]">
+      <button type="button" class="tab-pill active" onclick="bukaTab(event, 'tabProfil')">📝 Profil Dasar</button>
+      <button type="button" class="tab-pill" onclick="bukaTab(event, 'tabVisual')">🎨 Visual &amp; Logo</button>
+      <button type="button" class="tab-pill" onclick="bukaTab(event, 'tabStruk')">🖨️ Struk &amp; Sistem</button>
+      <button type="button" class="tab-pill" onclick="bukaTab(event, 'tabKaryawan')">👥 Data Karyawan</button>
+      <button type="button" class="tab-pill" onclick="bukaTab(event, 'tabKendaraan')">🚚 Data Kendaraan</button>
+    </div>
+
+    <!-- TAB 1: PROFIL -->
+    <div id="tabProfil" class="tab-content active space-y-4">
+      <div class="rounded-2xl p-4 border border-[#d6ebe2]" style="background:#f5faf7">
+        <label class="block text-[11px] font-semibold uppercase mb-2" style="color:var(--dg)">🔑 Kode Toko Unik (Bagikan ke Karyawan untuk Daftar di Login)</label>
+        <div class="flex flex-wrap gap-2">
+          <input type="text" id="inputKodeToko" readonly class="input-field pl-4 font-mono text-[13px] flex-1 bg-white">
+          <button type="button" onclick="salinKodeToko()" class="btn px-4 py-2.5 text-[12px]" style="background:var(--dg);color:#fff">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label for="inputNamaToko" class="block text-[12px] font-medium mb-1">Nama Toko / Grosir</label>
+        <input type="text" id="inputNamaToko" class="input-field pl-4">
+      </div>
+      <div>
+        <label for="inputKontak" class="block text-[12px] font-medium mb-1">Kontak Utama (No HP / WA)</label>
+        <input type="text" id="inputKontak" class="input-field pl-4">
+      </div>
+      <div>
+        <label for="inputAlamat" class="block text-[12px] font-medium mb-1">Alamat Lengkap</label>
+        <textarea id="inputAlamat" rows="3" class="input-field pl-4 resize-none"></textarea>
+      </div>
+      <button type="button" id="btnSimpan1" onclick="simpanPengaturan()" class="btn w-full py-3 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Pengaturan</button>
+    </div>
+
+    <!-- TAB 2: VISUAL -->
+    <div id="tabVisual" class="tab-content space-y-4">
+      <div>
+        <label class="block text-[12px] font-medium mb-2">Logo Toko</label>
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="logo-preview-box" id="boxPreviewLogo"><span class="text-[11px]" style="color:var(--ts)">Pilih Gambar</span></div>
+          <input type="file" id="inputLogo" accept="image/png, image/jpeg" onchange="previewFile()" class="text-[13px]">
+        </div>
+      </div>
+      <div>
+        <label for="inputWarnaTema" class="block text-[12px] font-medium mb-1">Warna Aksen Aplikasi</label>
+        <input type="color" id="inputWarnaTema" class="w-24 h-11 rounded-xl border border-[#e6ede9] cursor-pointer" onchange="terapkanWarnaSementara(this.value)">
+      </div>
+      <button type="button" id="btnSimpan2" onclick="simpanPengaturan()" class="btn w-full py-3 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Pengaturan</button>
+    </div>
+
+    <!-- TAB 3: STRUK -->
+    <div id="tabStruk" class="tab-content space-y-4">
+      <div>
+        <label for="inputUkuranKertas" class="block text-[12px] font-medium mb-1">Ukuran Kertas Default</label>
+        <select id="inputUkuranKertas" class="input-field pl-4">
+          <option value="48">80mm (48 Karakter)</option>
+          <option value="32">58mm (32 Karakter)</option>
+        </select>
+      </div>
+      <div>
+        <label for="inputPeringatanStok" class="block text-[12px] font-medium mb-1">Batas Peringatan Stok Minimum</label>
+        <input type="number" id="inputPeringatanStok" class="input-field pl-4">
+      </div>
+      <div>
+        <label for="inputFooter" class="block text-[12px] font-medium mb-1">Pesan Footer di Struk</label>
+        <textarea id="inputFooter" rows="2" class="input-field pl-4 resize-none"></textarea>
+      </div>
+      <button type="button" id="btnSimpan3" onclick="simpanPengaturan()" class="btn w-full py-3 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Pengaturan</button>
+    </div>
+
+    <!-- TAB 4: KARYAWAN -->
+    <div id="tabKaryawan" class="tab-content space-y-4">
+      <div class="rounded-2xl p-4 border border-[#e6ede9]" style="background:#f9fbfa">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+          <div class="sm:col-span-2">
+            <label for="inputNamaKaryawan" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Nama Karyawan</label>
+            <input type="text" id="inputNamaKaryawan" class="input-field pl-4 bg-white" placeholder="Masukkan nama lengkap karyawan">
+          </div>
+          <div>
+            <label for="inputBagianKaryawan" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Bagian</label>
+            <select id="inputBagianKaryawan" class="input-field pl-4 bg-white">
+              <option value="Packing">Packing</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" onclick="tambahKaryawan()" class="btn w-full py-2.5 text-[13px]" style="background:var(--mint);color:var(--dg)">+ Tambah Karyawan Baru</button>
+      </div>
+
+      <div class="pos-table-wrap">
+        <table class="pos-table">
+          <thead><tr><th>Nama Karyawan</th><th>Bagian</th><th class="text-center">Aksi</th></tr></thead>
+          <tbody id="isiTabelKaryawan"><tr><td colspan="3" class="text-center py-6">Memuat data...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 5: KENDARAAN -->
+    <div id="tabKendaraan" class="tab-content space-y-4">
+      <div class="rounded-2xl p-4 border border-[#e6ede9]" style="background:#f9fbfa">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div>
+            <label for="inputPlatNomor" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Plat Nomor / Nama Armada</label>
+            <input type="text" id="inputPlatNomor" class="input-field pl-4 bg-white" placeholder="Contoh: D 1234 ABC">
+          </div>
+          <div>
+            <label for="inputJenisKendaraan" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Jenis Kendaraan</label>
+            <select id="inputJenisKendaraan" class="input-field pl-4 bg-white">
+              <option value="Mobil / Pickup">Mobil / Pickup</option>
+              <option value="Motor / Box">Motor / Box</option>
+              <option value="Truk">Truk</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" onclick="tambahKendaraan()" class="btn w-full py-2.5 text-[13px]" style="background:var(--mint);color:var(--dg)">+ Tambah Kendaraan Baru</button>
+      </div>
+
+      <div class="pos-table-wrap">
+        <table class="pos-table">
+          <thead><tr><th>Plat Nomor / Armada</th><th>Jenis Kendaraan</th><th class="text-center">Aksi</th></tr></thead>
+          <tbody id="isiTabelKendaraan"><tr><td colspan="3" class="text-center py-6">Memuat data...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Ringkasan Toko</h3>
+    <div class="space-y-2 text-[12px]">
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Nama Toko</span><span class="font-semibold text-right" id="aside-toko-nama">-</span></div>
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Ukuran Struk</span><span class="font-semibold" id="aside-kertas-lbl">80mm</span></div>
+      <div class="flex justify-between py-1.5"><span style="color:var(--ts)">Batas Stok Min</span><span class="font-semibold" id="aside-stok-min">5</span></div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Terkait</h3>
+    <div class="space-y-1">
+      <a href="dashboard.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="layout-dashboard" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Dashboard Utama</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Ringkasan omzet &amp; shortcut laporan</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="laporan.html?tab=laporanDriver" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--beige);color:var(--dg)"><i data-lucide="truck" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Laporan Driver</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Setoran armada &amp; biaya jalan</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  escapeHtml,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'pengaturan',
+  pageBadge: 'Pengaturan',
+  pageSubtitle: 'Profil toko, struk, karyawan & armada',
+  onLogout: doLogout
+});
+
+let fileLogoBaru = null, tokoIdGlobal = null;
+
+function bukaTab(evt, namaTab) {
+  document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+  document.querySelectorAll('.tab-pill').forEach((b) => b.classList.remove('active'));
+  document.getElementById(namaTab).classList.add('active');
+  evt.currentTarget.classList.add('active');
+}
+
+function terapkanWarnaSementara(val) {
+  document.documentElement.style.setProperty('--p-color', val);
+}
+
+function previewFile() {
+  const file = document.getElementById('inputLogo').files[0];
+  if (file) {
+    fileLogoBaru = file;
+    const r = new FileReader();
+    r.onload = (e) => { document.getElementById('boxPreviewLogo').innerHTML = `<img src="${e.target.result}">`; };
+    r.readAsDataURL(file);
+  }
+}
+
+function salinKodeToko() {
+  const copyText = document.getElementById('inputKodeToko');
+  copyText.select();
+  copyText.setSelectionRange(0, 99999);
+  navigator.clipboard.writeText(copyText.value);
+  showToast('Kode disalin', 'Kode toko unik berhasil disalin ke clipboard.', 'var(--mint)');
+}
+
+async function verifikasiSesi() {
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  tokoIdGlobal = ctx.profile?.toko_id || null;
+  document.getElementById('inputKodeToko').value = tokoIdGlobal || '';
+  applyShellToDom(ctx.shell, doLogout);
+
+  const toko = ctx.toko;
+  if (toko) {
+    document.title = `Pengaturan Toko — ${toko.nama_toko || 'PosApp'}`;
+    document.getElementById('inputNamaToko').value = toko.nama_toko || '';
+    document.getElementById('inputKontak').value = toko.kontak_toko || '';
+    document.getElementById('inputAlamat').value = toko.alamat || '';
+    if (toko.warna_tema) document.getElementById('inputWarnaTema').value = toko.warna_tema;
+    document.getElementById('inputUkuranKertas').value = toko.ukuran_kertas || 48;
+    document.getElementById('inputPeringatanStok').value = toko.peringatan_stok || 5;
+    document.getElementById('inputFooter').value = toko.footer_struk || '';
+    if (toko.logo_url) document.getElementById('boxPreviewLogo').innerHTML = `<img src="${escapeHtml(toko.logo_url)}">`;
+
+    document.getElementById('aside-toko-nama').textContent = toko.nama_toko || '-';
+    document.getElementById('aside-kertas-lbl').textContent = String(toko.ukuran_kertas || 48) === '32' ? '58mm' : '80mm';
+    document.getElementById('aside-stok-min').textContent = toko.peringatan_stok || 5;
+  }
+
+  await muatDataKaryawan();
+  await muatDataKendaraan();
+}
+
+async function muatDataKaryawan() {
+  const { data } = await _supabase.from('karyawan').select('*').eq('toko_id', tokoIdGlobal).order('nama_karyawan');
+  const tbody = document.getElementById('isiTabelKaryawan');
+  document.getElementById('hero-kar-count').textContent = (data || []).length;
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-6" style="color:var(--ts)">Belum ada data karyawan terdaftar.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map((k) => `
+    <tr>
+      <td class="font-semibold">${escapeHtml(k.nama_karyawan || k.nama || '-')}</td>
+      <td><span class="badge-pill badge-soft">${escapeHtml(k.bagian || '-')}</span></td>
+      <td class="text-center"><button type="button" class="btn px-3 py-1 text-[11px]" style="background:#fdf0ea;color:#9a3b1b" onclick="hapusKaryawan('${escapeHtml(k.id)}')">Hapus</button></td>
+    </tr>
+  `).join('');
+}
+
+async function tambahKaryawan() {
+  const nama = document.getElementById('inputNamaKaryawan').value.trim();
+  const bagian = document.getElementById('inputBagianKaryawan').value;
+  if (!nama) return showToast('Nama wajib diisi', 'Masukkan nama karyawan.', 'var(--orange)');
+  try {
+    const { error } = await _supabase.from('karyawan').insert([{ id: 'kar_' + Date.now(), toko_id: tokoIdGlobal, nama_karyawan: nama, bagian }]);
+    if (error) throw error;
+    document.getElementById('inputNamaKaryawan').value = '';
+    await muatDataKaryawan();
+    showToast('Karyawan ditambahkan', `${nama} (${bagian}) tersimpan.`, 'var(--mint)');
+  } catch (e) {
+    showToast('Gagal menambah karyawan', e.message, 'var(--orange)');
+  }
+}
+
+async function hapusKaryawan(id) {
+  if (!confirm('Yakin ingin menghapus data karyawan ini?')) return;
+  await _supabase.from('karyawan').delete().eq('id', id);
+  await muatDataKaryawan();
+  showToast('Karyawan dihapus', 'Data karyawan diperbarui.', 'var(--mint)');
+}
+
+async function muatDataKendaraan() {
+  const { data } = await _supabase.from('kendaraan').select('*').eq('toko_id', tokoIdGlobal).order('plat_nomor');
+  const tbody = document.getElementById('isiTabelKendaraan');
+  document.getElementById('hero-arm-count').textContent = (data || []).length;
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-6" style="color:var(--ts)">Belum ada data kendaraan terdaftar.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map((v) => `
+    <tr>
+      <td class="font-semibold">${escapeHtml(v.plat_nomor || v.plat || '-')}</td>
+      <td><span class="badge-pill badge-beige">${escapeHtml(v.jenis_kendaraan || v.jenis || '-')}</span></td>
+      <td class="text-center"><button type="button" class="btn px-3 py-1 text-[11px]" style="background:#fdf0ea;color:#9a3b1b" onclick="hapusKendaraan('${escapeHtml(v.id)}')">Hapus</button></td>
+    </tr>
+  `).join('');
+}
+
+async function tambahKendaraan() {
+  const plat = document.getElementById('inputPlatNomor').value.trim();
+  const jenis = document.getElementById('inputJenisKendaraan').value;
+  if (!plat) return showToast('Plat wajib diisi', 'Masukkan plat nomor atau nama armada.', 'var(--orange)');
+  try {
+    const { error } = await _supabase.from('kendaraan').insert([{ toko_id: tokoIdGlobal, plat_nomor: plat, jenis_kendaraan: jenis }]);
+    if (error) throw error;
+    document.getElementById('inputPlatNomor').value = '';
+    await muatDataKendaraan();
+    showToast('Kendaraan ditambahkan', `${plat} (${jenis}) tersimpan.`, 'var(--mint)');
+  } catch (e) {
+    showToast('Gagal menambah kendaraan', e.message, 'var(--orange)');
+  }
+}
+
+async function hapusKendaraan(id) {
+  if (!confirm('Yakin ingin menghapus data kendaraan ini?')) return;
+  await _supabase.from('kendaraan').delete().eq('id', id);
+  await muatDataKendaraan();
+  showToast('Kendaraan dihapus', 'Data armada diperbarui.', 'var(--mint)');
+}
+
+async function simpanPengaturan() {
+  try {
+    let finalLogoUrl = null;
+    if (fileLogoBaru) {
+      const fileName = `${Date.now()}_${fileLogoBaru.name}`;
+      await _supabase.storage.from('logos').upload(fileName, fileLogoBaru);
+      finalLogoUrl = _supabase.storage.from('logos').getPublicUrl(fileName).data.publicUrl;
+    }
+    const dataUpdate = {
+      nama_toko: document.getElementById('inputNamaToko').value.trim(),
+      kontak_toko: document.getElementById('inputKontak').value.trim(),
+      alamat: document.getElementById('inputAlamat').value.trim(),
+      warna_tema: document.getElementById('inputWarnaTema').value,
+      ukuran_kertas: document.getElementById('inputUkuranKertas').value,
+      peringatan_stok: document.getElementById('inputPeringatanStok').value,
+      footer_struk: document.getElementById('inputFooter').value.trim()
+    };
+    if (finalLogoUrl) dataUpdate.logo_url = finalLogoUrl;
+    await _supabase.from('toko').update(dataUpdate).eq('id', tokoIdGlobal);
+    showToast('Pengaturan tersimpan', 'Perubahan toko berhasil disimpan.', 'var(--mint)');
+    setTimeout(() => window.location.reload(), 650);
+  } catch (e) {
+    showToast('Gagal menyimpan', e.message, 'var(--orange)');
+  }
+}
+
+verifikasiSesi();
+</script>
+</body>
+</html>

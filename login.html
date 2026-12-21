@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk — POS Kasir & Back Office</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+<div class="w-full max-w-[1080px] grid grid-cols-1 lg:grid-cols-12 gap-[18px] items-stretch">
+
+  <!-- LEFT EMERALD SHOWCASE -->
+  <section class="lg:col-span-6 emerald-panel rounded-[28px] p-7 sm:p-9 flex flex-col justify-between min-h-[420px] lg:min-h-[620px] shadow-[0_14px_38px_rgba(13,43,36,0.16)]">
+    <!-- Top Brand -->
+    <div class="relative z-10 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl grid place-items-center" style="background:var(--mint);color:var(--dg)">
+          <i data-lucide="store" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-[16px] font-semibold tracking-tight text-white leading-tight">PosApp Back Office</div>
+          <div class="text-[11px]" style="color:#a9c5b9">Kasir Penjualan & Distribusi</div>
+        </div>
+      </div>
+      <span id="login-net-badge" class="glass rounded-full px-3 py-1.5 text-[11px] font-medium flex items-center gap-2 text-white">
+        <span class="w-2 h-2 rounded-full" style="background:var(--mint);box-shadow:0 0 8px var(--mint)"></span>
+        <span id="login-net-text">Cloud Ready</span>
+      </span>
+    </div>
+
+    <!-- Hero Copy & POS Module Highlights -->
+    <div class="relative z-10 my-7">
+      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full mb-4" style="background:rgba(167,243,208,0.14);color:var(--mint);border:1px solid rgba(167,243,208,0.22)">
+        <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+        Terhubung ke Database Toko
+      </span>
+      <h1 class="text-[30px] sm:text-[34px] leading-[1.15] font-semibold text-white">
+        Kelola kasir &amp; laporan<br>
+        <span style="color:var(--orange)">lebih cepat</span> dalam satu sistem
+      </h1>
+      <p class="text-[13px] mt-3 max-w-md leading-relaxed" style="color:#b8d1c7">
+        Masuk untuk mengakses kasir POS, kontrol stok masuk/keluar, harga khusus agen, serta shortcut 7 laporan keuangan dan retur.
+      </p>
+
+      <!-- Mini POS Cards Preview -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+        <div class="glass rounded-[20px] p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[12px] font-medium text-white">Pusat Laporan</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" style="background:var(--mint);color:var(--dg)">7 Modul</span>
+          </div>
+          <div class="flex items-end gap-2 h-[54px] pt-2">
+            <div class="w-6 rounded-full" style="height:34px;background:var(--beige)"></div>
+            <div class="w-6 rounded-full" style="height:52px;background:var(--mint)"></div>
+            <div class="w-6 rounded-full" style="height:42px;background:var(--orange)"></div>
+            <div class="ml-auto text-right">
+              <div class="text-[14px] font-semibold text-white leading-tight">Sales &amp; Laba</div>
+              <div class="text-[10px] mt-1" style="color:#a9c5b9">Cash · Transfer · HPP</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass rounded-[20px] p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] font-medium text-white">Alur Terpadu</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4" style="color:var(--mint)"></i>
+          </div>
+          <div class="mt-3 space-y-1.5 text-[11px]" style="color:#d6ebe2">
+            <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--mint)"></span>POS Kasir &amp; Tarik Pesanan</div>
+            <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--orange)"></span>Kartu Stok &amp; Retur Agen</div>
+            <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--beige)"></span>Buku Kas, Payroll &amp; Bon</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Modules -->
+    <div class="relative z-10 flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
+      <span class="text-[11px]" style="color:#a9c5b9">Modul Tersambung:</span>
+      <span class="text-[11px] px-2.5 py-1 rounded-full font-medium" style="background:rgba(167,243,208,0.18);color:var(--mint)">POS Kasir</span>
+      <span class="text-[11px] px-2.5 py-1 rounded-full" style="background:rgba(255,255,255,0.08);color:#d6ebe2">Pusat Laporan</span>
+      <span class="text-[11px] px-2.5 py-1 rounded-full" style="background:rgba(255,255,255,0.08);color:#d6ebe2">Master Barang</span>
+      <span class="text-[11px] px-2.5 py-1 rounded-full" style="background:rgba(255,255,255,0.08);color:#d6ebe2">Agen &amp; Supplier</span>
+      <span class="text-[11px] px-2.5 py-1 rounded-full" style="background:rgba(255,255,255,0.08);color:#d6ebe2">Buku Kas</span>
+    </div>
+  </section>
+
+  <!-- RIGHT AUTH CARD -->
+  <section class="lg:col-span-6 card-static rounded-[28px] p-7 sm:p-9 flex flex-col justify-between">
+    <div>
+      <!-- Header & Segmented Mode Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h2 id="auth-title" class="text-[24px] font-semibold tracking-tight" style="color:var(--tp)">Masuk ke Toko</h2>
+          <p id="auth-subtitle" class="text-[13px] mt-1" style="color:var(--ts)">Gunakan akun kasir atau admin toko Anda</p>
+        </div>
+        <div class="seg" id="auth-mode-seg" role="tablist" aria-label="Mode Autentikasi">
+          <button type="button" class="on" data-mode="login" role="tab" aria-selected="true">Masuk</button>
+          <button type="button" data-mode="register" role="tab" aria-selected="false">Daftar</button>
+        </div>
+      </div>
+
+      <!-- Alert Banner -->
+      <div id="auth-alert" class="hidden mb-4 rounded-2xl px-4 py-3 text-[12px] font-medium flex items-center gap-2.5"></div>
+
+      <!-- Auth Form -->
+      <form id="auth-form" class="space-y-4" novalidate>
+        <!-- Register Type Selector -->
+        <div id="register-type-group" class="hidden">
+          <label class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Tipe Pendaftaran</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-regtype="staff" class="reg-type-btn py-2.5 px-3 rounded-2xl border-2 text-[12px] font-semibold transition" style="border-color:var(--dg);background:var(--soft);color:var(--dg)">
+              Gabung Toko (Karyawan)
+            </button>
+            <button type="button" data-regtype="owner" class="reg-type-btn py-2.5 px-3 rounded-2xl border text-[12px] font-semibold transition" style="border-color:var(--border);background:#fff;color:var(--ts)">
+              Buat Toko Baru
+            </button>
+          </div>
+        </div>
+
+        <div id="register-name-group" class="hidden">
+          <label for="input-name" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Nama Lengkap</label>
+          <div class="input-wrap">
+            <i data-lucide="user" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input id="input-name" type="text" class="input-field" placeholder="Contoh: Budi Santoso" autocomplete="name">
+          </div>
+        </div>
+
+        <div id="register-store-code-group" class="hidden">
+          <label for="input-store-code" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Kode Toko Unik</label>
+          <div class="input-wrap">
+            <i data-lucide="key" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input id="input-store-code" type="text" class="input-field font-mono text-[13px]" placeholder="Salin kode dari Pengaturan Toko">
+          </div>
+        </div>
+
+        <div id="register-store-name-group" class="hidden">
+          <label for="input-store-name" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Nama Toko / Grosir</label>
+          <div class="input-wrap">
+            <i data-lucide="store" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input id="input-store-name" type="text" class="input-field" placeholder="Contoh: SBR PUTRA FOOD">
+          </div>
+        </div>
+
+        <div>
+          <label for="input-email" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Email</label>
+          <div class="input-wrap">
+            <i data-lucide="mail" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input id="input-email" type="email" class="input-field" placeholder="email@tokoanda.com" autocomplete="email" required>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-password" class="text-[12px] font-medium" style="color:var(--tp)">Kata Sandi</label>
+            <button type="button" id="forgot-btn" class="text-[12px] font-medium hover:underline" style="color:var(--dg)">Lupa kata sandi?</button>
+          </div>
+          <div class="input-wrap">
+            <i data-lucide="lock" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input id="input-password" type="password" class="input-field pr-11" placeholder="Minimal 6 karakter" autocomplete="current-password" required>
+            <button type="button" id="toggle-pw" class="absolute right-3 p-1.5 rounded-full hover:bg-[#eef2f0] transition" aria-label="Tampilkan kata sandi">
+              <i data-lucide="eye" class="w-4 h-4" style="color:var(--ts)"></i>
+            </button>
+          </div>
+        </div>
+
+        <button id="submit-btn" type="submit" class="btn w-full py-3.5 text-[14px] text-white mt-2" style="background:var(--dg)">
+          <span id="submit-label">Masuk ke Dashboard</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Footer Note -->
+    <div class="mt-6 pt-4 border-t border-[#eef2f0] flex flex-wrap items-center justify-between gap-2 text-[12px]" style="color:var(--ts)">
+      <span>Sesi otomatis tersambung ke seluruh halaman POS &amp; Back Office.</span>
+      <span class="inline-flex items-center gap-1 font-semibold" style="color:var(--dg)">
+        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Supabase Auth
+      </span>
+    </div>
+  </section>
+
+</div>
+
+<!-- Forgot Password Modal -->
+<div id="forgot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-title">
+  <div class="card-static w-full max-w-md p-6">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl grid place-items-center" style="background:var(--soft);color:var(--dg)">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+        </div>
+        <h3 id="forgot-title" class="text-[17px] font-semibold">Reset Kata Sandi</h3>
+      </div>
+      <button type="button" id="close-forgot" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <p class="text-[13px] mb-4" style="color:var(--ts)">Masukkan email akun Anda. Tautan reset kata sandi akan dikirim ke email terdaftar.</p>
+    <div class="input-wrap mb-4">
+      <i data-lucide="mail" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+      <input id="forgot-email" type="email" class="input-field" placeholder="email@tokoanda.com">
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" id="cancel-forgot" class="btn px-4 py-2 text-[13px]" style="background:#eef2f0;color:var(--tp)">Batal</button>
+      <button type="button" id="send-forgot" class="btn px-5 py-2 text-[13px]" style="background:var(--mint);color:var(--dg)">Kirim Tautan</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+  const { createSupabaseClient, showToast } = window.NewboardApp;
+  const _supabase = createSupabaseClient();
+
+  let mode = 'login';
+  let regType = 'staff';
+
+  const form = document.getElementById('auth-form');
+  const modeSeg = document.getElementById('auth-mode-seg');
+  const regTypeGroup = document.getElementById('register-type-group');
+  const nameGroup = document.getElementById('register-name-group');
+  const storeCodeGroup = document.getElementById('register-store-code-group');
+  const storeNameGroup = document.getElementById('register-store-name-group');
+  const authTitle = document.getElementById('auth-title');
+  const authSubtitle = document.getElementById('auth-subtitle');
+  const submitLabel = document.getElementById('submit-label');
+  const submitBtn = document.getElementById('submit-btn');
+  const alertBox = document.getElementById('auth-alert');
+
+  const inputName = document.getElementById('input-name');
+  const inputStoreCode = document.getElementById('input-store-code');
+  const inputStoreName = document.getElementById('input-store-name');
+  const inputEmail = document.getElementById('input-email');
+  const inputPassword = document.getElementById('input-password');
+  const togglePw = document.getElementById('toggle-pw');
+
+  function updateOnlineBadge() {
+    const text = document.getElementById('login-net-text');
+    const badgeDot = document.querySelector('#login-net-badge span');
+    if (navigator.onLine) {
+      text.textContent = 'Online';
+      badgeDot.style.background = 'var(--mint)';
+    } else {
+      text.textContent = 'Offline';
+      badgeDot.style.background = 'var(--orange)';
+    }
+  }
+  window.addEventListener('load', updateOnlineBadge);
+  window.addEventListener('online', updateOnlineBadge);
+  window.addEventListener('offline', updateOnlineBadge);
+
+  function showAlert(msg, type) {
+    alertBox.classList.remove('hidden');
+    if (type === 'error') {
+      alertBox.style.background = '#fdf0ea';
+      alertBox.style.color = '#9a3b1b';
+      alertBox.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i><span>${msg}</span>`;
+    } else {
+      alertBox.style.background = 'var(--soft)';
+      alertBox.style.color = 'var(--dg)';
+      alertBox.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 flex-shrink-0"></i><span>${msg}</span>`;
+    }
+    lucide.createIcons();
+  }
+
+  function clearErrors() {
+    alertBox.classList.add('hidden');
+    [inputName, inputStoreCode, inputStoreName, inputEmail, inputPassword].forEach((el) =>
+      el.classList.remove('has-error')
+    );
+  }
+
+  function syncRegisterFields() {
+    const isRegister = mode === 'register';
+    regTypeGroup.classList.toggle('hidden', !isRegister);
+    nameGroup.classList.toggle('hidden', !isRegister);
+    storeCodeGroup.classList.toggle('hidden', !isRegister || regType !== 'staff');
+    storeNameGroup.classList.toggle('hidden', !isRegister || regType !== 'owner');
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    clearErrors();
+    modeSeg.querySelectorAll('button').forEach((btn) => {
+      const active = btn.dataset.mode === mode;
+      btn.classList.toggle('on', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    const isRegister = mode === 'register';
+    syncRegisterFields();
+    authTitle.textContent = isRegister ? 'Daftar Akun Toko' : 'Masuk ke Toko';
+    authSubtitle.textContent = isRegister
+      ? 'Gabung dengan kode toko atau buat toko baru'
+      : 'Gunakan akun kasir atau admin toko Anda';
+    submitLabel.textContent = isRegister ? 'Daftar & Masuk' : 'Masuk ke Dashboard';
+    inputPassword.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+  }
+
+  document.querySelectorAll('.reg-type-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      regType = btn.dataset.regtype;
+      document.querySelectorAll('.reg-type-btn').forEach((b) => {
+        const active = b.dataset.regtype === regType;
+        b.style.borderColor = active ? 'var(--dg)' : 'var(--border)';
+        b.style.background = active ? 'var(--soft)' : '#fff';
+        b.style.color = active ? 'var(--dg)' : 'var(--ts)';
+        b.style.borderWidth = active ? '2px' : '1px';
+      });
+      syncRegisterFields();
+    });
+  });
+
+  modeSeg.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  togglePw.addEventListener('click', () => {
+    const isHidden = inputPassword.type === 'password';
+    inputPassword.type = isHidden ? 'text' : 'password';
+    togglePw.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="w-4 h-4" style="color:var(--ts)"></i>`;
+    lucide.createIcons();
+  });
+
+  async function redirectIfAuthenticated() {
+    if (!_supabase) return;
+    try {
+      const { data } = await _supabase.auth.getSession();
+      if (data?.session) {
+        window.location.replace('dashboard.html');
+      }
+    } catch (e) {
+      // stay on login page
+    }
+  }
+  redirectIfAuthenticated();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearErrors();
+    if (!_supabase) {
+      showAlert('Koneksi database gagal dimuat. Periksa koneksi internet Anda.', 'error');
+      return;
+    }
+
+    const email = inputEmail.value.trim();
+    const password = inputPassword.value;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      inputEmail.classList.add('has-error');
+      showAlert('Format email belum valid.', 'error');
+      inputEmail.focus();
+      return;
+    }
+    if (password.length < 6) {
+      inputPassword.classList.add('has-error');
+      showAlert('Kata sandi minimal 6 karakter.', 'error');
+      inputPassword.focus();
+      return;
+    }
+
+    submitBtn.disabled = true;
+    const origLabel = submitLabel.textContent;
+    submitLabel.textContent = mode === 'login' ? 'Memverifikasi akun...' : 'Mendaftarkan akun...';
+
+    try {
+      if (mode === 'login') {
+        const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        showAlert('Login berhasil! Membuka Dashboard...', 'success');
+        setTimeout(() => {
+          window.location.replace('dashboard.html');
+        }, 350);
+        return;
+      }
+
+      // REGISTER MODE
+      const nama = inputName.value.trim();
+      if (nama.length < 2) {
+        inputName.classList.add('has-error');
+        throw new Error('Nama lengkap minimal 2 karakter.');
+      }
+
+      let tokoIdTarget = null;
+      if (regType === 'staff') {
+        const kode = inputStoreCode.value.trim();
+        if (!kode) {
+          inputStoreCode.classList.add('has-error');
+          throw new Error('Masukkan Kode Toko Unik dari Pengaturan Toko.');
+        }
+        const { data: tokoFound, error: tokoErr } = await _supabase
+          .from('toko')
+          .select('id, nama_toko')
+          .eq('id', kode)
+          .maybeSingle();
+        if (tokoErr || !tokoFound) {
+          inputStoreCode.classList.add('has-error');
+          throw new Error('Kode Toko tidak ditemukan. Periksa kembali kode dari admin toko.');
+        }
+        tokoIdTarget = tokoFound.id;
+      } else {
+        const namaToko = inputStoreName.value.trim();
+        if (namaToko.length < 2) {
+          inputStoreName.classList.add('has-error');
+          throw new Error('Nama Toko minimal 2 karakter.');
+        }
+        const newTokoId =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : 'toko_' + Date.now();
+        const { data: createdToko, error: createTokoErr } = await _supabase
+          .from('toko')
+          .insert([{ id: newTokoId, nama_toko: namaToko }])
+          .select('id')
+          .single();
+        if (createTokoErr) throw createTokoErr;
+        tokoIdTarget = createdToko.id;
+      }
+
+      const { data: signUpData, error: signUpErr } = await _supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            nama_lengkap: nama,
+            toko_id: tokoIdTarget
+          }
+        }
+      });
+      if (signUpErr) throw signUpErr;
+
+      if (signUpData?.user) {
+        await _supabase.from('profiles').upsert([
+          {
+            id: signUpData.user.id,
+            toko_id: tokoIdTarget,
+            nama_lengkap: nama,
+            role: regType === 'owner' ? 'Admin' : 'Kasir'
+          }
+        ]);
+      }
+
+      if (signUpData?.session) {
+        showAlert('Pendaftaran berhasil! Mengarahkan ke Dashboard...', 'success');
+        setTimeout(() => {
+          window.location.replace('dashboard.html');
+        }, 450);
+      } else {
+        showAlert('Akun berhasil dibuat! Silakan cek email untuk verifikasi lalu masuk.', 'success');
+        setMode('login');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Terjadi kesalahan saat memproses autentikasi.';
+      showAlert(
+        msg.includes('Invalid login credentials') ? 'Email atau kata sandi salah.' : msg,
+        'error'
+      );
+    } finally {
+      submitBtn.disabled = false;
+      submitLabel.textContent = origLabel;
+    }
+  });
+
+  // Forgot password modal
+  const forgotModal = document.getElementById('forgot-modal');
+  const openForgot = () => {
+    document.getElementById('forgot-email').value = inputEmail.value.trim();
+    forgotModal.classList.remove('hidden');
+  };
+  const closeForgot = () => forgotModal.classList.add('hidden');
+
+  document.getElementById('forgot-btn').addEventListener('click', openForgot);
+  document.getElementById('close-forgot').addEventListener('click', closeForgot);
+  document.getElementById('cancel-forgot').addEventListener('click', closeForgot);
+  forgotModal.addEventListener('click', (e) => {
+    if (e.target === forgotModal) closeForgot();
+  });
+
+  document.getElementById('send-forgot').addEventListener('click', async () => {
+    const val = document.getElementById('forgot-email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+      showToast('Email belum valid', 'Masukkan email akun yang terdaftar.', 'var(--orange)');
+      return;
+    }
+    try {
+      const { error } = await _supabase.auth.resetPasswordForEmail(val);
+      if (error) throw error;
+      closeForgot();
+      showToast('Tautan reset dikirim', `Periksa kotak masuk email ${val}.`, 'var(--mint)');
+    } catch (err) {
+      showToast('Gagal mengirim reset', err.message || 'Coba lagi nanti.', 'var(--orange)');
+    }
+  });
+
+  lucide.createIcons();
+</script>
+</body>
+</html>

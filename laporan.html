@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pusat Laporan — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .tab-pill {
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #eef2f0;
+    color: var(--ts);
+    transition: all 0.25s ease;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-pill:hover { background: var(--soft); color: var(--dg); }
+  .tab-pill.active { background: var(--dg); color: #fff; }
+  .link-nota { color: var(--dg); cursor: pointer; text-decoration: underline; font-weight: 600; background: none; border: 0; padding: 0; font: inherit; }
+  .struk-digital { width: 400px; max-width: 100%; margin: 0 auto; padding: 25px; box-sizing: border-box; background: #fff; color: #000; font: 14px/1.4 'Courier New', Courier, monospace; border: 1px solid #ccc; }
+  .struk-digital .garis { border-top: 1px dashed #000; margin: 8px 0; }
+  .struk-digital .garis-tebal { border-top: 2px dashed #000; margin: 8px 0; }
+  .struk-digital .flex-row { display: flex; justify-content: space-between; gap: 8px; }
+  .struk-digital-image { display: block; width: min(400px, 100%); height: auto; margin: 12px auto 0; border-radius: 12px; border: 1px solid #e6ede9; }
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+  .badge-safe { background: var(--soft); color: var(--dg); }
+  .badge-warning { background: var(--beige); color: #7c4a1b; }
+  .badge-danger { background: #fdf0ea; color: #9a3b1b; }
+  #areaTabelContent table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #areaTabelContent th { background: #f5f8f6; color: var(--ts); font-size: 11px; font-weight: 600; text-transform: uppercase; padding: 11px 13px; text-align: left; border-bottom: 1px solid #e6ede9; white-space: nowrap; }
+  #areaTabelContent td { padding: 11px 13px; border-bottom: 1px solid #eef2f0; vertical-align: middle; }
+  #areaTabelContent tbody tr:hover td { background: #f7fbf9; }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">7 Modul Laporan Terpadu</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Pusat <span style="color:var(--orange)">Laporan Keuangan</span> &amp; Stok
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-3" style="color:#b8d1c7">
+        Pantau sales harian, retur agen, penerimaan barang, laporan driver, kartu stok, bahan baku, dan laba rugi dalam satu halaman.
+      </p>
+    </div>
+
+    <div class="relative z-10 grid grid-cols-2 gap-2.5 min-w-[230px]">
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7" id="lblSum1">Total Cash (Tunai)</div>
+        <div class="text-[16px] font-semibold text-white mt-0.5" id="valSum1">Rp 0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7" id="lblSum2">Total Transfer (TRF)</div>
+        <div class="text-[16px] font-semibold mt-0.5" style="color:var(--orange)" id="valSum2">Rp 0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5 col-span-2">
+        <div class="text-[10px]" style="color:#b8d1c7" id="lblSum3">Total Omzet Sales</div>
+        <div class="text-[18px] font-semibold mt-0.5" style="color:var(--mint)" id="valSum3">Rp 0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILTER & TABS CARD -->
+  <section class="card p-5">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 p-3.5 rounded-2xl border border-[#e6ede9]" style="background:#f9fbfa">
+      <div>
+        <label for="filterDariTanggal" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Dari Tanggal</label>
+        <input type="date" id="filterDariTanggal" class="input-field pl-3 py-2 text-[13px] bg-white" onchange="renderLaporan()">
+      </div>
+      <div>
+        <label for="filterSampaiTanggal" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Sampai Tanggal</label>
+        <input type="date" id="filterSampaiTanggal" class="input-field pl-3 py-2 text-[13px] bg-white" onchange="renderLaporan()">
+      </div>
+      <div id="groupFilterSupplier" style="display:none;">
+        <label for="filterSupplier" class="block text-[11px] font-semibold uppercase mb-1" style="color:var(--ts)">Filter Supplier</label>
+        <select id="filterSupplier" class="input-field pl-3 py-2 text-[13px] bg-white" onchange="renderLaporan()">
+          <option value="">-- Semua Supplier --</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4 pb-3 border-b border-[#eef2f0]">
+      <button type="button" class="tab-pill active" onclick="switchTab('salesHarian', this)">💵 Sales Harian</button>
+      <button type="button" class="tab-pill" onclick="switchTab('returKirimAmbil', this)">🔄 Retur &amp; Kontrol</button>
+      <button type="button" class="tab-pill" onclick="switchTab('penerimaan', this)">📥 Penerimaan Barang</button>
+      <button type="button" class="tab-pill" onclick="switchTab('laporanDriver', this)">🚚 Laporan Driver</button>
+      <button type="button" class="tab-pill" onclick="switchTab('kartuStok', this)">📋 Kartu Stok</button>
+      <button type="button" class="tab-pill" onclick="switchTab('bahanBaku', this)">⚙️ Monitoring Bahan</button>
+      <button type="button" class="tab-pill" onclick="switchTab('labaRugi', this)">💰 Laba Rugi</button>
+    </div>
+
+    <div id="boxRingkasan" class="hidden"></div>
+
+    <div id="areaTabelContent" class="pos-table-wrap p-1"></div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Akses Cepat Laporan</h3>
+    <div class="space-y-1" id="aside-report-nav"></div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Operasional</h3>
+    <div class="space-y-1">
+      <a href="pos_kasir.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="shopping-cart" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Buka POS Kasir</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Buat faktur penjualan baru</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="stok_masuk.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="arrow-down-to-line" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Stok Masuk Supplier</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Catat faktur penerimaan PB</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<!-- MODAL DETAIL LAPORAN / STRUK DIGITAL -->
+<div id="modalNota" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="tutupModalNota(event)">
+  <div class="card-static w-full max-w-[960px] p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-3 pb-3 border-b border-[#eef2f0]">
+      <div class="font-semibold text-[16px]" id="modalTitle">DETAIL NOTA</div>
+      <button type="button" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0]" aria-label="Tutup" onclick="tutupModalNota()">✕</button>
+    </div>
+    <div class="overflow-x-auto"><div id="detailNotaContent" class="text-[13px] leading-relaxed"></div></div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  REPORT_SHORTCUTS,
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  escapeHtml
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'laporan',
+  pageBadge: 'Pusat Laporan',
+  pageSubtitle: 'Sales harian, retur, kartu stok, driver & laba rugi',
+  onLogout: doLogout
+});
+
+// Render quick jump list in right aside
+document.getElementById('aside-report-nav').innerHTML = REPORT_SHORTCUTS.map((r) => `
+  <button type="button" onclick="jumpReportTab('${r.tab}')" class="notif w-full text-left flex items-center gap-3">
+    <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:${r.accent};color:var(--dg)">
+      <i data-lucide="${r.icon}" class="w-4 h-4"></i>
+    </div>
+    <div class="flex-1 min-w-0">
+      <div class="text-[13px] font-medium truncate">${escapeHtml(r.title)}</div>
+      <div class="text-[11px] truncate" style="color:var(--ts)">${escapeHtml(r.subtitle)}</div>
+    </div>
+  </button>
+`).join('');
+lucide.createIcons();
+
+function jumpReportTab(tab) {
+  const btn = Array.from(document.querySelectorAll('.tab-pill')).find((b) => (b.getAttribute('onclick') || '').includes(`'${tab}'`));
+  if (btn) switchTab(tab, btn);
+}
+
+let toko_id = null, activeTab = 'salesHarian';
+let namaTokoLaporan = 'SBR PUTRA FOOD', alamatTokoLaporan = 'Lembang, Bandung Barat', footerTokoLaporan = '';
+let rekapHarianAktif = null, rekapHarianList = [], rekapPbAktif = null, rekapPbList = [];
+let dbPbHeader = [], dbPbDetail = [], dbPengirimanHeader = [], dbPengirimanDetail = [], dbStokKeluarBahan = [], dbBarang = [], dbAgen = [], dbRekapDriver = [], dbReturPembelian = [];
+
+function setDefaultDates() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  document.getElementById('filterDariTanggal').value = `${year}-${month}-01`;
+  document.getElementById('filterSampaiTanggal').value = `${year}-${month}-${day}`;
+}
+setDefaultDates();
+
+function tutupModalNota(event) {
+  const modal = document.getElementById('modalNota');
+  if (event && event.target !== modal) return;
+  modal.classList.add('hidden');
+}
+function bukaModalNota() { document.getElementById('modalNota').classList.remove('hidden'); }
+
+document.getElementById('detailNotaContent').addEventListener('click', (event) => {
+  const invoice = event.target.closest('[data-no-nota]');
+  if (invoice) bukaStrukDigital(invoice.dataset.noNota);
+  const faktur = event.target.closest('[data-no-pb]');
+  if (faktur) bukaNotaDigitalPenerimaan(faktur.dataset.noPb);
+});
+document.getElementById('areaTabelContent').addEventListener('click', (event) => {
+  const trigger = event.target.closest('[data-tanggal-rekap]');
+  if (trigger) bukaRincianHarian(rekapHarianList.find((item) => item.tanggal === trigger.dataset.tanggalRekap));
+  const triggerPb = event.target.closest('[data-tanggal-pb]');
+  if (triggerPb) bukaRincianPenerimaanHarian(rekapPbList.find((item) => item.tanggal === triggerPb.dataset.tanggalPb));
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') tutupModalNota(); });
+
+async function initLaporan() {
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  toko_id = ctx.profile?.toko_id || null;
+  if (!toko_id) { alert('ID Toko tidak ditemukan pada akun Anda.'); return; }
+
+  applyShellToDom(ctx.shell, doLogout);
+  if (ctx.toko) {
+    namaTokoLaporan = ctx.toko.nama_toko || namaTokoLaporan;
+    alamatTokoLaporan = ctx.toko.alamat || alamatTokoLaporan;
+    footerTokoLaporan = ctx.toko.footer_struk || footerTokoLaporan;
+    document.title = `Pusat Laporan — ${namaTokoLaporan}`;
+  }
+
+  const [pbHead, pbDet, kirimHead, kirimDet, brg, agn, driverRes, retSupRes] = await Promise.all([
+    _supabase.from('pembelian_header').select('*').eq('toko_id', toko_id),
+    _supabase.from('pembelian_detail').select('*').eq('toko_id', toko_id),
+    _supabase.from('transaksi_pengiriman').select('*').eq('toko_id', toko_id),
+    _supabase.from('transaksi_pengiriman_detail').select('*').eq('toko_id', toko_id),
+    _supabase.from('barang').select('*').eq('toko_id', toko_id),
+    _supabase.from('agen').select('*').eq('toko_id', toko_id),
+    _supabase.from('rekap_laporan_driver').select('*').eq('toko_id', toko_id),
+    _supabase.from('pembelian_detail').select('*').eq('toko_id', toko_id).eq('tipe', 'RETUR')
+  ]);
+
+  let stokKeluarBakuRes = { data: [] };
+  try { stokKeluarBakuRes = await _supabase.from('stok_keluar_bahan').select('*').eq('toko_id', toko_id); } catch (e) {}
+
+  dbPbHeader = pbHead.data || [];
+  dbPbDetail = pbDet.data || [];
+  dbPengirimanHeader = kirimHead.data || [];
+  dbPengirimanDetail = kirimDet.data || [];
+  dbStokKeluarBahan = stokKeluarBakuRes.data || [];
+  dbBarang = brg.data || [];
+  dbAgen = agn.data || [];
+  dbRekapDriver = driverRes.data || [];
+  dbReturPembelian = retSupRes.data || [];
+
+  const selSup = document.getElementById('filterSupplier');
+  selSup.innerHTML = '<option value="">-- Semua Supplier --</option>';
+  dbAgen.forEach((a) => {
+    const tipe = (a.type_agen || a.tipe_agen || '').toLowerCase();
+    if (tipe.includes('supplier')) selSup.options.add(new Option(a.nama_agen, a.nama_agen));
+  });
+
+  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  if (urlTab) {
+    const targetBtn = Array.from(document.querySelectorAll('.tab-pill')).find((b) => (b.getAttribute('onclick') || '').includes(`'${urlTab}'`));
+    if (targetBtn) { switchTab(urlTab, targetBtn); return; }
+  }
+  renderLaporan();
+}
+
+function switchTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-pill').forEach((b) => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('groupFilterSupplier').style.display = tab === 'kartuStok' ? 'block' : 'none';
+  renderLaporan();
+}
+
+function getKonversiBarang(barang) {
+  const jenis = (barang?.satuan_jenis || 'pcs').toLowerCase();
+  const isiPack = Number(barang?.isi_pack) || 1;
+  const isiPcs = Number(barang?.isi_pcs) || 1;
+  if (jenis === 'kg') return { jenis: 'kg', packPerBal: 1, pcsPerPack: 1 };
+  if (jenis === 'lembar') return { jenis: 'lembar', packPerBal: 1, pcsPerPack: isiPcs || 1 };
+  return { jenis: 'pcs', packPerBal: isiPack || 1, pcsPerPack: isiPcs || 1 };
+}
+
+function qtyKeBasisPcs(qty, satuan, barang) {
+  const jml = Number(qty) || 0;
+  if (!barang) return jml;
+  const k = getKonversiBarang(barang);
+  const unit = (satuan || '').toLowerCase();
+  if (k.jenis === 'kg') return jml;
+  if (unit.includes('bal')) return jml * (k.packPerBal || 1) * (k.pcsPerPack || 1);
+  if (unit.includes('pack')) return jml * (k.pcsPerPack || 1);
+  return jml;
+}
+
+function qtyKeBal(qty, satuan, barang) {
+  const jml = Number(qty) || 0;
+  if (!barang) return jml;
+  const k = getKonversiBarang(barang);
+  const totalPerBal = (k.packPerBal || 1) * (k.pcsPerPack || 1);
+  const unit = (satuan || '').toLowerCase();
+  if (unit.includes('bal')) return jml;
+  if (unit.includes('pack')) return jml / (k.packPerBal || 1);
+  return totalPerBal <= 0 ? 0 : jml / totalPerBal;
+}
+
+function formatQtyBalOnly(qty, satuan, barang) {
+  return `${qtyKeBal(qty, satuan, barang).toLocaleString('id-ID', { maximumFractionDigits: 2 })} Bal`;
+}
+
+function carikanBarangDetail(detail) {
+  if (!detail) return null;
+  const namaDetail = String(detail.nama_barang || detail.namabarang || '').trim().toLowerCase();
+  const idDetail = String(detail.barang_id || detail.id_barang || detail.barangId || '').trim();
+  if (idDetail) {
+    const byId = dbBarang.find((b) => String(b.id) === String(idDetail));
+    if (byId) return byId;
+  }
+  if (namaDetail) {
+    const byName = dbBarang.find((b) => String(b.nama_barang || '').trim().toLowerCase() === namaDetail);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function formatQtyBarangDisplay(qty, satuan, barang) {
+  const jumlah = Number(qty) || 0;
+  const unit = (satuan || barang?.satuan_jenis || 'pcs').toLowerCase();
+  if (!barang) return `${jumlah.toLocaleString('id-ID')} ${unit || 'pcs'}`;
+  const k = getKonversiBarang(barang);
+  const qtyPcs = qtyKeBasisPcs(jumlah, unit, barang);
+  if (k.jenis === 'kg') return `${qtyPcs.toLocaleString('id-ID')} kg`;
+  if (k.jenis === 'lembar') return `${qtyPcs.toLocaleString('id-ID')} pcs`;
+  const totalPerBal = (k.packPerBal || 1) * (k.pcsPerPack || 1);
+  const bal = Math.floor(qtyPcs / totalPerBal);
+  const sisaSetelahBal = qtyPcs % totalPerBal;
+  const pack = Math.floor(sisaSetelahBal / (k.pcsPerPack || 1));
+  const pcs = sisaSetelahBal % (k.pcsPerPack || 1);
+  const breakdown = [];
+  if (bal > 0) breakdown.push(`${bal} bal`);
+  if (pack > 0) breakdown.push(`${pack} pack`);
+  if (pcs > 0 || breakdown.length === 0) breakdown.push(`${pcs} pcs`);
+  return `${qtyPcs.toLocaleString('id-ID')} pcs (${breakdown.join(' ')})`;
+}
+
+function filterByWaktu(data, dateKey) {
+  const tglMulai = document.getElementById('filterDariTanggal').value;
+  const tglSelesai = document.getElementById('filterSampaiTanggal').value;
+  return data.filter((item) => {
+    const rawDate = item[dateKey] || item.created_at;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    const itemDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (tglMulai && itemDateStr < tglMulai) return false;
+    if (tglSelesai && itemDateStr > tglSelesai) return false;
+    return true;
+  });
+}
+
+function renderLaporan() {
+  const filteredPb = filterByWaktu(dbPbHeader, 'tanggal');
+  const filteredKirim = filterByWaktu(dbPengirimanHeader, 'tanggal');
+  const filteredStokKeluarBaku = filterByWaktu(dbStokKeluarBahan, 'tanggal');
+  const filteredRekapDriver = filterByWaktu(dbRekapDriver, 'created_at');
+  const area = document.getElementById('areaTabelContent');
+
+  if (activeTab === 'salesHarian') {
+    document.getElementById('lblSum1').textContent = 'Total Cash (Tunai)';
+    document.getElementById('lblSum2').textContent = 'Total Transfer (TRF)';
+    document.getElementById('lblSum3').textContent = 'Total Omzet Sales';
+    let totalCash = 0, totalTrf = 0;
+    filteredKirim.forEach((k) => { totalCash += Number(k.bayar_cash || 0); totalTrf += Number(k.bayar_transfer || 0); });
+    document.getElementById('valSum1').textContent = `Rp ${totalCash.toLocaleString('id-ID')}`;
+    document.getElementById('valSum2').textContent = `Rp ${totalTrf.toLocaleString('id-ID')}`;
+    document.getElementById('valSum3').textContent = `Rp ${(totalCash + totalTrf).toLocaleString('id-ID')}`;
+
+    const rekapMap = {};
+    filteredKirim.forEach((k) => {
+      const d = new Date(k.tanggal || k.created_at);
+      const tglKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (!rekapMap[tglKey]) rekapMap[tglKey] = { tanggal: tglKey, cash: 0, trf: 0, total: 0, listNota: [] };
+      rekapMap[tglKey].cash += Number(k.bayar_cash || 0);
+      rekapMap[tglKey].trf += Number(k.bayar_transfer || 0);
+      rekapMap[tglKey].total += Number(k.total_kirim || 0);
+      rekapMap[tglKey].listNota.push(k);
+    });
+
+    const rekapArray = Object.values(rekapMap).sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+    rekapHarianList = rekapArray;
+    area.innerHTML = `<table><thead><tr><th>Tanggal</th><th>Jumlah Transaksi</th><th>Total Cash</th><th>Total Transfer</th><th>Total Omzet</th><th>Aksi</th></tr></thead><tbody>` +
+      (rekapArray.length === 0 ? `<tr><td colspan="6" class="text-center py-6">Tidak ada data rekap sales harian pada periode ini</td></tr>` :
+        rekapArray.map((r) => {
+          const tglFormatted = new Date(r.tanggal).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          return `<tr>
+            <td><b>${tglFormatted}</b></td>
+            <td><button type="button" class="link-nota" data-tanggal-rekap="${r.tanggal}">${r.listNota.length} Struk / Nota</button></td>
+            <td style="color:#15803d;font-weight:600;">Rp ${r.cash.toLocaleString('id-ID')}</td>
+            <td style="color:var(--dg);font-weight:600;">Rp ${r.trf.toLocaleString('id-ID')}</td>
+            <td><b>Rp ${r.total.toLocaleString('id-ID')}</b></td>
+            <td><button type="button" class="link-nota" data-tanggal-rekap="${r.tanggal}">Lihat Struk</button></td>
+          </tr>`;
+        }).join('')) + `</tbody></table>`;
+
+  } else if (activeTab === 'returKirimAmbil') {
+    document.getElementById('lblSum1').textContent = 'Total Retur Kirim';
+    document.getElementById('lblSum2').textContent = 'Total Retur Ambil';
+    document.getElementById('lblSum3').textContent = 'Status Kontrol Agen';
+    const filteredKirimIds = filteredKirim.map((k) => String(k.id));
+    const filteredNoNotas = filteredKirim.map((k) => String(k.no_nota));
+    const returKirimList = dbPengirimanDetail.filter((d) => {
+      const pId = String(d.pengiriman_id || d.transaksi_pengiriman_id || d.id_pengiriman || '');
+      const nNota = String(d.no_nota || '');
+      return (filteredKirimIds.includes(pId) || filteredNoNotas.includes(nNota)) && (d.tipe || '').toLowerCase() === 'retur';
+    });
+    const totalRpReturKirim = returKirimList.reduce((s, i) => s + Number(i.subtotal || (i.qty * i.harga_satuan) || 0), 0);
+    const totalRpReturAmbil = dbReturPembelian.reduce((s, i) => s + Number(i.subtotal || 0), 0);
+    document.getElementById('valSum1').textContent = `Rp ${totalRpReturKirim.toLocaleString('id-ID')}`;
+    document.getElementById('valSum2').textContent = `Rp ${totalRpReturAmbil.toLocaleString('id-ID')}`;
+    document.getElementById('valSum3').textContent = 'Monitoring Aktif';
+
+    const agenReturMap = {};
+    returKirimList.forEach((i) => {
+      const parentTx = dbPengirimanHeader.find((t) => String(t.id) === String(i.pengiriman_id || i.transaksi_pengiriman_id || i.id_pengiriman) || String(t.no_nota) === String(i.no_nota));
+      const namaAgen = parentTx?.nama_agen || 'Umum';
+      if (!agenReturMap[namaAgen]) agenReturMap[namaAgen] = { frekuensi: 0, totalRp: 0, barangCount: {} };
+      agenReturMap[namaAgen].frekuensi += 1;
+      agenReturMap[namaAgen].totalRp += Number(i.subtotal || (i.qty * i.harga_satuan) || 0);
+      const bNama = i.nama_barang || 'Barang';
+      agenReturMap[namaAgen].barangCount[bNama] = (agenReturMap[namaAgen].barangCount[bNama] || 0) + Number(i.qty || 0);
+    });
+
+    const agenKeys = Object.keys(agenReturMap);
+    const controlRowsHtml = agenKeys.length === 0 ? `<tr><td colspan="5" class="text-center py-5">Belum ada data retur agen</td></tr>` :
+      agenKeys.map((agen) => {
+        const dData = agenReturMap[agen];
+        let topBrg = '-', maxQ = 0;
+        for (const [b, q] of Object.entries(dData.barangCount)) { if (q > maxQ) { maxQ = q; topBrg = b; } }
+        let badge = '<span class="badge badge-safe">🟢 Aman</span>';
+        if (dData.frekuensi >= 3 || dData.totalRp > 250000) badge = '<span class="badge badge-warning">🟡 Waspada</span>';
+        if (dData.frekuensi >= 6 || dData.totalRp > 600000) badge = '<span class="badge badge-danger">🔴 Bahaya</span>';
+        return `<tr><td><b>${escapeHtml(agen)}</b></td><td>${dData.frekuensi}x Retur</td><td style="color:#c2410c;font-weight:600;">Rp ${dData.totalRp.toLocaleString('id-ID')}</td><td>${escapeHtml(topBrg)} (${maxQ} unit)</td><td>${badge}</td></tr>`;
+      }).join('');
+
+    const returKirimRows = returKirimList.length === 0 ? `<tr><td colspan="5" class="text-center py-5">Tidak ada data retur kirim</td></tr>` :
+      returKirimList.map((i) => {
+        const parentTx = dbPengirimanHeader.find((t) => String(t.id) === String(i.pengiriman_id || i.transaksi_pengiriman_id || i.id_pengiriman) || String(t.no_nota) === String(i.no_nota));
+        const qtyText = formatQtyBarangDisplay(Number(i.qty || 0), i.satuan, carikanBarangDetail(i));
+        return `<tr><td>${parentTx?.tanggal || '-'}</td><td><b>${i.no_nota || parentTx?.no_nota || '-'}</b></td><td>${parentTx?.nama_agen || '-'}</td><td>${i.nama_barang || 'Barang'}</td><td style="color:#b91c1c;font-weight:600;">${qtyText} (Rp ${Number(i.subtotal || 0).toLocaleString('id-ID')})</td></tr>`;
+      }).join('');
+
+    const returAmbilRows = dbReturPembelian.length === 0 ? `<tr><td colspan="5" class="text-center py-5">Tidak ada data retur supplier</td></tr>` :
+      dbReturPembelian.map((i) => {
+        const qtyText = formatQtyBarangDisplay(Number(i.qty || 0), i.satuan, carikanBarangDetail(i));
+        return `<tr><td>-</td><td><b>${i.no_pb || '-'}</b></td><td>${i.supplier || 'Supplier'}</td><td>${i.nama_barang || 'Barang'}</td><td style="color:#c2410c;font-weight:600;">${qtyText} (Rp ${Number(i.subtotal || 0).toLocaleString('id-ID')})</td></tr>`;
+      }).join('');
+
+    area.innerHTML = `
+      <div class="p-3">
+        <h4 class="font-semibold text-[14px] mb-2">🚨 Kontrol &amp; Early Warning Retur Agen</h4>
+        <table class="mb-6"><thead><tr><th>Nama Agen</th><th>Frekuensi</th><th>Akumulasi Retur</th><th>Top Barang Retur</th><th>Status</th></tr></thead><tbody>${controlRowsHtml}</tbody></table>
+        <h4 class="font-semibold text-[14px] mb-2">🔄 Retur Kirim (Dari Agen)</h4>
+        <table class="mb-6"><thead><tr><th>Tanggal</th><th>No Nota</th><th>Agen</th><th>Barang</th><th>Qty &amp; Nilai</th></tr></thead><tbody>${returKirimRows}</tbody></table>
+        <h4 class="font-semibold text-[14px] mb-2">📥 Retur Ambil (Ke Supplier)</h4>
+        <table><thead><tr><th>Tanggal</th><th>No PB</th><th>Supplier</th><th>Barang</th><th>Qty &amp; Nilai</th></tr></thead><tbody>${returAmbilRows}</tbody></table>
+      </div>
+    `;
+
+  } else if (activeTab === 'penerimaan') {
+    document.getElementById('lblSum1').textContent = 'Total Pembelian';
+    document.getElementById('lblSum2').textContent = 'Total Qty Masuk';
+    document.getElementById('lblSum3').textContent = 'Jumlah Nota PB';
+    let totalRpPB = 0, totalQtyPB = 0;
+    filteredPb.forEach((p) => {
+      totalRpPB += parseFloat(p.total_rupiah || 0);
+      const details = dbPbDetail.filter((d) => String(d.no_pb) === String(p.no_pb) || String(d.no_pb) === String(p.id));
+      if (details.length > 0) {
+        totalQtyPB += details.reduce((s, d) => s + qtyKeBal(Number(d.qty || 0), 'pcs', dbBarang.find((b) => String(b.id) === String(d.barang_id) || String(b.id) === String(d.id_barang))), 0);
+      } else {
+        totalQtyPB += Number(p.total_qty || 0);
+      }
+    });
+    document.getElementById('valSum1').textContent = `Rp ${totalRpPB.toLocaleString('id-ID')}`;
+    document.getElementById('valSum2').textContent = `${totalQtyPB.toLocaleString('id-ID')} Bal`;
+    document.getElementById('valSum3').textContent = `${filteredPb.length} Nota`;
+
+    const rekapPbMap = {};
+    filteredPb.forEach((p) => {
+      const d = new Date(p.tanggal || p.created_at);
+      const tglKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (!rekapPbMap[tglKey]) rekapPbMap[tglKey] = { tanggal: tglKey, totalRp: 0, listPb: [] };
+      rekapPbMap[tglKey].totalRp += Number(p.total_rupiah || 0);
+      rekapPbMap[tglKey].listPb.push(p);
+    });
+    const rekapPbArray = Object.values(rekapPbMap).sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+    rekapPbList = rekapPbArray;
+    area.innerHTML = `<table><thead><tr><th>Tanggal</th><th>Jumlah Nota PB</th><th>Total Pembelian</th><th>Aksi</th></tr></thead><tbody>` +
+      (rekapPbArray.length === 0 ? `<tr><td colspan="4" class="text-center py-6">Tidak ada data penerimaan barang pada periode ini</td></tr>` :
+        rekapPbArray.map((r) => {
+          const tglFormatted = new Date(r.tanggal).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          return `<tr><td><b>${tglFormatted}</b></td><td><button type="button" class="link-nota" data-tanggal-pb="${r.tanggal}">${r.listPb.length} Nota PB</button></td><td style="color:#15803d;font-weight:600;">Rp ${r.totalRp.toLocaleString('id-ID')}</td><td><button type="button" class="link-nota" data-tanggal-pb="${r.tanggal}">Lihat Rincian</button></td></tr>`;
+        }).join('')) + `</tbody></table>`;
+
+  } else if (activeTab === 'laporanDriver') {
+    document.getElementById('lblSum1').textContent = 'Total Setoran';
+    document.getElementById('lblSum2').textContent = 'Total Biaya Jalan';
+    document.getElementById('lblSum3').textContent = 'Status';
+    let totalBiayaOp = 0;
+    filteredRekapDriver.forEach((r) => { totalBiayaOp += Number(r.uang_jalan || 0) + Number(r.uang_bbm || 0) + Number(r.uang_bongkar || 0) + Number(r.lain_lain || 0); });
+    document.getElementById('valSum1').textContent = `${filteredRekapDriver.length} Laporan`;
+    document.getElementById('valSum2').textContent = `Rp ${totalBiayaOp.toLocaleString('id-ID')}`;
+    document.getElementById('valSum3').textContent = 'Operasional Jalan';
+
+    area.innerHTML = `<table><thead><tr><th>Waktu</th><th>Armada / Driver</th><th>No Nota / Agen</th><th>Biaya Operasional</th><th>Aksi</th></tr></thead><tbody>` +
+      (filteredRekapDriver.length === 0 ? `<tr><td colspan="5" class="text-center py-6">Tidak ada data laporan driver</td></tr>` :
+        filteredRekapDriver.map((r) => {
+          const totalOpItem = Number(r.uang_jalan || 0) + Number(r.uang_bbm || 0) + Number(r.uang_bongkar || 0) + Number(r.lain_lain || 0);
+          return `<tr><td><b>${r.created_at ? new Date(r.created_at).toLocaleString('id-ID') : '-'}</b></td><td>${r.plat_nomor || '-'}<br><small style="color:var(--ts)">Driver: ${r.nama_driver || '-'}</small></td><td><b>${r.no_nota || '-'}</b><br><small style="color:var(--ts)">${r.nama_agen || '-'}</small></td><td style="color:#b91c1c;font-weight:600;">Rp ${totalOpItem.toLocaleString('id-ID')}</td><td><span class="link-nota" onclick='bukaRincianDriver(${JSON.stringify(r)})'>Rincian</span></td></tr>`;
+        }).join('')) + `</tbody></table>`;
+
+  } else if (activeTab === 'kartuStok') {
+    document.getElementById('lblSum1').textContent = 'Total Jenis Barang';
+    document.getElementById('lblSum2').textContent = 'Status Kartu Stok';
+    document.getElementById('lblSum3').textContent = 'Mutasi Periode';
+    const filterSup = document.getElementById('filterSupplier').value;
+    const listBrgFiltered = filterSup ? dbBarang.filter((b) => (b.supplier || b.nama_supplier || '').toLowerCase() === filterSup.toLowerCase()) : dbBarang;
+    const mapMasuk = {}, mapKeluar = {};
+
+    filteredPb.forEach((h) => {
+      dbPbDetail.filter((d) => String(d.no_pb) === String(h.no_pb) || String(d.no_pb) === String(h.id)).forEach((d) => {
+        const matched = dbBarang.find((b) => String(b.id) === String(d.barang_id) || String(b.id) === String(d.id_barang));
+        const namaBrg = matched ? matched.nama_barang : (d.nama_barang || 'Barang');
+        mapMasuk[namaBrg] = (mapMasuk[namaBrg] || 0) + qtyKeBasisPcs(Number(d.qty || d.jumlah || 0), 'pcs', matched);
+      });
+    });
+
+    const filteredKirimIds = filteredKirim.map((k) => String(k.id));
+    const filteredNoNotas = filteredKirim.map((k) => String(k.no_nota));
+    dbPengirimanDetail.forEach((d) => {
+      if (!filteredKirimIds.includes(String(d.pengiriman_id || d.transaksi_pengiriman_id || '')) && !filteredNoNotas.includes(String(d.no_nota || ''))) return;
+      const matched = carikanBarangDetail(d);
+      const namaBrg = matched ? matched.nama_barang : (d.nama_barang || 'Barang');
+      const qtyPcs = qtyKeBasisPcs(Number(d.qty || d.jumlah || 0), 'pcs', matched);
+      if ((d.tipe || '').toLowerCase() === 'retur') mapMasuk[namaBrg] = (mapMasuk[namaBrg] || 0) + qtyPcs;
+      else mapKeluar[namaBrg] = (mapKeluar[namaBrg] || 0) + qtyPcs;
+    });
+
+    document.getElementById('valSum1').textContent = `${listBrgFiltered.length} Barang`;
+    document.getElementById('valSum2').textContent = 'Saldo Bal Aktif';
+    document.getElementById('valSum3').textContent = 'Masuk & Keluar';
+
+    area.innerHTML = `<table><thead><tr><th>Nama Barang</th><th>Saldo Awal</th><th>Masuk (+)</th><th>Keluar (-)</th><th>Stok Akhir</th></tr></thead><tbody>` +
+      (listBrgFiltered.length === 0 ? `<tr><td colspan="5" class="text-center py-6">Tidak ada barang</td></tr>` :
+        listBrgFiltered.map((b) => {
+          const namaB = b.nama_barang || '';
+          const masuk = mapMasuk[namaB] || 0;
+          const keluar = mapKeluar[namaB] || 0;
+          const stokSkarang = Number(b.stok_sekarang || 0);
+          const saldoAwalBal = qtyKeBal(stokSkarang - masuk + keluar, 'pcs', b);
+          const stokAkhirBal = qtyKeBal(stokSkarang, 'pcs', b);
+          const masukBal = qtyKeBal(masuk, 'pcs', b);
+          const keluarBal = qtyKeBal(Math.abs(keluar), 'pcs', b);
+          return `<tr><td><b class="link-nota" onclick='bukaKartuStokDetail(${JSON.stringify(namaB)})'>📦 ${escapeHtml(namaB)}</b><br><small style="color:var(--ts)">${escapeHtml(b.supplier || '-')}</small></td><td>${saldoAwalBal.toLocaleString('id-ID')} bal</td><td style="color:#15803d;">+${masukBal.toLocaleString('id-ID')} bal</td><td style="color:#b91c1c;">-${keluarBal.toLocaleString('id-ID')} bal</td><td><b class="link-nota" onclick='bukaKartuStokDetail(${JSON.stringify(namaB)})'>${stokAkhirBal.toLocaleString('id-ID')} bal</b></td></tr>`;
+        }).join('')) + `</tbody></table>`;
+
+  } else if (activeTab === 'bahanBaku') {
+    document.getElementById('lblSum1').textContent = 'Total Catatan Keluar';
+    document.getElementById('lblSum2').textContent = 'Total Qty Keluar';
+    document.getElementById('lblSum3').textContent = 'Kategori';
+    const totalQtyBaku = filteredStokKeluarBaku.reduce((s, x) => s + Number(x.qty || x.jumlah || 0), 0);
+    document.getElementById('valSum1').textContent = `${filteredStokKeluarBaku.length} Catatan`;
+    document.getElementById('valSum2').textContent = `${totalQtyBaku.toLocaleString('id-ID')} Unit`;
+    document.getElementById('valSum3').textContent = 'Bahan Baku (BB)';
+
+    area.innerHTML = `<table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Nama Bahan Baku</th><th>Qty Keluar</th><th>Saldo Akhir</th><th>Catatan</th></tr></thead><tbody>` +
+      (filteredStokKeluarBaku.length === 0 ? `<tr><td colspan="6" class="text-center py-6">Belum ada data pengeluaran bahan baku</td></tr>` :
+        filteredStokKeluarBaku.map((s) => {
+          const matchedBrg = carikanBarangDetail(s);
+          const namaBaku = matchedBrg ? matchedBrg.nama_barang : (s.nama_barang || 'Bahan Baku');
+          const saldoAkhirStok = matchedBrg ? Number(matchedBrg.stok_sekarang || 0) : 0;
+          const tglFormat = s.tanggal ? new Date(s.tanggal).toLocaleDateString('id-ID') : '-';
+          return `<tr><td>${tglFormat}</td><td><span class="badge badge-danger">${s.kategori || 'PRODUKSI'}</span></td><td><b>${escapeHtml(namaBaku)}</b></td><td style="color:#b91c1c;font-weight:600;">-${Number(s.qty || s.jumlah || 0).toLocaleString('id-ID')}</td><td><b>${saldoAkhirStok.toLocaleString('id-ID')} unit</b></td><td>${escapeHtml(s.catatan || '-')}</td></tr>`;
+        }).join('')) + `</tbody></table>`;
+
+  } else if (activeTab === 'labaRugi') {
+    document.getElementById('lblSum1').textContent = 'Total Omzet (Sales)';
+    document.getElementById('lblSum2').textContent = 'Total HPP (Modal Bal)';
+    document.getElementById('lblSum3').textContent = 'Laba Bersih';
+    let totalOmzet = 0, totalHpp = 0;
+    filteredKirim.forEach((k) => { totalOmzet += parseFloat(k.total_kirim || 0); });
+    const filteredKirimIds = filteredKirim.map((k) => String(k.id));
+    const filteredNoNotas = filteredKirim.map((k) => String(k.no_nota));
+    const relatedDetails = dbPengirimanDetail.filter((d) => filteredKirimIds.includes(String(d.pengiriman_id || d.transaksi_pengiriman_id || '')) || filteredNoNotas.includes(String(d.no_nota || '')));
+    const itemRincianMap = {};
+
+    relatedDetails.forEach((d) => {
+      const bId = d.barang_id || d.id_barang || d.barangId;
+      const bNama = d.nama_barang || d.namabarang;
+      const matchedBarang = dbBarang.find((b) => (bId && (String(b.id) === String(bId) || String(b.id_barang) === String(bId))) || (bNama && b.nama_barang && b.nama_barang.trim().toLowerCase() === bNama.trim().toLowerCase()));
+      const hargaBeliBal = matchedBarang ? Number(matchedBarang.harga_beli_dasar || 0) : Number(d.harga_beli_dasar || 0);
+      const qtyVal = Number(d.qty || d.jumlah || 0);
+      const qtyPcs = qtyKeBasisPcs(qtyVal, d.satuan || matchedBarang?.satuan_jenis || 'pcs', matchedBarang);
+      const qtyBal = qtyKeBal(qtyPcs, 'pcs', matchedBarang);
+      const subTotalHpp = hargaBeliBal * qtyBal;
+      const subTotalOmzet = Number(d.subtotal || (qtyVal * (d.harga_satuan || 0)) || 0);
+      totalHpp += subTotalHpp;
+      const namaBarangFinal = matchedBarang ? matchedBarang.nama_barang : (bNama || 'Unknown');
+      if (!itemRincianMap[namaBarangFinal]) itemRincianMap[namaBarangFinal] = { nama: namaBarangFinal, qtyPcs: 0, qtyBal: 0, barangObj: matchedBarang, hargaBeliBal, totalHpp: 0, totalOmzet: 0 };
+      itemRincianMap[namaBarangFinal].qtyPcs += qtyPcs;
+      itemRincianMap[namaBarangFinal].qtyBal += qtyBal;
+      itemRincianMap[namaBarangFinal].totalHpp += subTotalHpp;
+      itemRincianMap[namaBarangFinal].totalOmzet += subTotalOmzet;
+    });
+
+    const labaBersih = totalOmzet - totalHpp;
+    const detailLabaRugiJson = JSON.stringify(Object.values(itemRincianMap));
+    document.getElementById('valSum1').textContent = `Rp ${totalOmzet.toLocaleString('id-ID')}`;
+    document.getElementById('valSum2').textContent = `Rp ${totalHpp.toLocaleString('id-ID')}`;
+    document.getElementById('valSum3').innerHTML = `<span class="link-nota" style="color:var(--mint);" onclick='bukaRincianLabaRugiItem(${detailLabaRugiJson})'>Rp ${labaBersih.toLocaleString('id-ID')}</span>`;
+
+    area.innerHTML = `<table><thead><tr><th>Komponen Laporan</th><th>Jumlah (Rp)</th></tr></thead><tbody>
+      <tr><td><b>Total Pendapatan / Omzet</b></td><td style="color:var(--dg);"><b>Rp ${totalOmzet.toLocaleString('id-ID')}</b></td></tr>
+      <tr><td><b>Total HPP / Modal</b></td><td style="color:#c2410c;"><b><span class="link-nota" onclick='bukaRincianLabaRugiItem(${detailLabaRugiJson})'>Rp ${totalHpp.toLocaleString('id-ID')}</span></b></td></tr>
+      <tr style="background:#effaf4;"><td><b>Laba Bersih</b></td><td style="color:#15803d;"><b><span class="link-nota" onclick='bukaRincianLabaRugiItem(${detailLabaRugiJson})'>Rp ${labaBersih.toLocaleString('id-ID')}</span></b></td></tr>
+    </tbody></table>`;
+  }
+}
+
+function bukaRincianHarian(rekapItem) {
+  if (!rekapItem) return;
+  rekapHarianAktif = rekapItem;
+  document.getElementById('modalTitle').textContent = `RINCIAN STRUK HARIAN: ${rekapItem.tanggal}`;
+  document.getElementById('detailNotaContent').innerHTML = `
+    <table class="pos-table"><thead><tr><th>No Nota</th><th>Agen</th><th>Invoice</th></tr></thead><tbody>
+    ${rekapItem.listNota.map((k) => `<tr><td><b>${escapeHtml(k.no_nota || '-')}</b></td><td>${escapeHtml(k.nama_agen || '-')}</td><td><button type="button" class="link-nota" data-no-nota="${escapeHtml(k.no_nota || '')}">Invoice</button></td></tr>`).join('')}
+    </tbody></table>
+  `;
+  bukaModalNota();
+}
+
+async function bukaStrukDigital(noNota) {
+  const transaksi = rekapHarianAktif?.listNota.find((k) => String(k.no_nota) === String(noNota));
+  if (!transaksi) return alert('Transaksi tidak ditemukan.');
+  document.getElementById('modalTitle').textContent = `STRUK DIGITAL: ${transaksi.no_nota}`;
+  const content = document.getElementById('detailNotaContent');
+  content.innerHTML = '<div class="text-center py-4">Memuat struk digital...</div>';
+
+  try {
+    const details = dbPengirimanDetail.filter((item) => String(item.no_nota) === String(transaksi.no_nota));
+    const itemsKirim = details.filter((item) => String(item.tipe || '').toLowerCase() === 'kirim');
+    const itemsRetur = details.filter((item) => String(item.tipe || '').toLowerCase() === 'retur');
+    const totalKirim = Number(transaksi.total_kirim || 0);
+    const totalRetur = Number(transaksi.total_retur || 0);
+    const ongkir = Number(transaksi.ongkir || 0);
+    const bonLama = Number(transaksi.bon_lama || 0);
+    const cash = Number(transaksi.bayar_cash || 0);
+    const trf = Number(transaksi.bayar_transfer || 0);
+    const tagihan = totalKirim - totalRetur - ongkir + bonLama;
+    const tanggal = String(transaksi.tanggal || transaksi.created_at || '').slice(0, 10).split('-');
+    const tglIndo = tanggal.length === 3 ? `${tanggal[2]}-${tanggal[1]}-${tanggal[0]}` : '-';
+    const fmt = (v) => Number(v || 0).toLocaleString('id-ID');
+
+    const receipt = document.createElement('div');
+    receipt.className = 'struk-digital';
+    receipt.innerHTML = `
+      <div style="text-align:center;margin-bottom:10px;"><h2 style="margin:0;font-size:22px;">${escapeHtml(namaTokoLaporan)}</h2><div>${escapeHtml(alamatTokoLaporan)}</div><div class="garis"></div><div style="font-weight:bold;font-size:16px;margin:5px 0;">*** LEMBAR ADMIN ***</div><div class="garis"></div></div>
+      <div class="flex-row"><span>NO: ${escapeHtml(transaksi.no_nota)}</span><span>TGL: ${tglIndo}</span></div>
+      <div style="text-align:center;font-weight:bold;font-size:18px;margin:10px 0;">${escapeHtml((transaksi.nama_agen || '-').toUpperCase())}</div><div class="garis"></div>
+      ${itemsKirim.map((item) => {
+        const barang = carikanBarangDetail(item);
+        const qtyBal = qtyKeBal(Number(item.qty || 0), 'pcs', barang);
+        const subtotal = Number(item.subtotal || 0);
+        const hargaPerBal = qtyBal ? subtotal / qtyBal : Number(item.harga_satuan || 0);
+        return `<div style="margin-top:4px;">${escapeHtml(item.nama_barang || '-')}</div><div class="flex-row"><span>&nbsp;&nbsp;${escapeHtml(formatQtyBalOnly(item.qty, 'pcs', barang))} x ${fmt(hargaPerBal)}</span><span>${fmt(subtotal)}</span></div>`;
+      }).join('')}
+      ${itemsKirim.length ? `<div class="garis"></div><div class="flex-row" style="font-weight:bold;"><span>TOTAL KIRIM:</span><span>Rp ${fmt(totalKirim)}</span></div>` : ''}
+      ${itemsRetur.length ? `<div style="font-weight:bold;margin-top:10px;color:red;">BARANG RETUR:</div>${itemsRetur.map((item) => {
+        const barang = carikanBarangDetail(item);
+        const qtyBal = qtyKeBal(Number(item.qty || 0), 'pcs', barang);
+        const subtotal = Number(item.subtotal || 0);
+        const hargaPerBal = qtyBal ? subtotal / qtyBal : Number(item.harga_satuan || 0);
+        return `<div style="margin-top:4px;color:red;">[RETUR] ${escapeHtml(item.nama_barang || '-')}</div><div class="flex-row" style="color:red;"><span>&nbsp;&nbsp;${escapeHtml(formatQtyBalOnly(item.qty, 'pcs', barang))} x ${fmt(hargaPerBal)}</span><span>-${fmt(subtotal)}</span></div>`;
+      }).join('')}<div class="garis"></div><div class="flex-row" style="font-weight:bold;color:red;"><span>TOTAL RETUR:</span><span>Rp ${fmt(totalRetur)}</span></div>` : ''}
+      <div class="garis"></div>
+      ${ongkir > 0 ? `<div class="flex-row"><span>ONGKIR:</span><span>Rp ${fmt(ongkir)}</span></div>` : ''}
+      <div class="flex-row"><span>${bonLama < 0 ? 'DEPOSIT:' : 'BON LAMA:'}</span><span>${bonLama < 0 ? '-' : ''}Rp ${fmt(Math.abs(bonLama))}</span></div>
+      <div class="garis-tebal"></div>
+      <div class="flex-row" style="font-weight:bold;font-size:16px;"><span>TOTAL TAGIHAN:</span><span>Rp ${fmt(tagihan)}</span></div><div class="garis"></div>
+      <div class="flex-row"><span>Bayar CASH:</span><span>Rp ${fmt(cash)}</span></div><div class="flex-row"><span>Bayar TRF:</span><span>Rp ${fmt(trf)}</span></div><div class="garis"></div>
+      <div class="flex-row" style="font-weight:bold;font-size:16px;"><span>${Number(transaksi.sisa_akhir || 0) < 0 ? 'DEPOSIT:' : 'SISA BON:'}</span><span>Rp ${fmt(Math.abs(Number(transaksi.sisa_akhir || 0)))}</span></div><div class="garis"></div>
+      <div style="text-align:center;margin-top:20px;font-weight:bold;font-size:12px;">${escapeHtml(footerTokoLaporan)}</div>
+    `;
+    const renderArea = document.createElement('div');
+    renderArea.style.cssText = 'position:fixed;left:-10000px;top:0;';
+    renderArea.appendChild(receipt);
+    document.body.appendChild(renderArea);
+    const canvas = await html2canvas(receipt, { scale: 2, backgroundColor: '#ffffff', logging: false });
+    renderArea.remove();
+    content.innerHTML = `<button type="button" class="link-nota" onclick="bukaRincianHarian(rekapHarianAktif)">← Kembali ke rincian</button><img class="struk-digital-image" alt="Struk digital" src="${canvas.toDataURL('image/jpeg', 0.9)}">`;
+  } catch (error) {
+    content.innerHTML = '<div>Struk digital gagal dimuat.</div>';
+  }
+}
+
+function bukaRincianPenerimaanHarian(rekapItem) {
+  if (!rekapItem) return;
+  rekapPbAktif = rekapItem;
+  document.getElementById('modalTitle').textContent = `RINCIAN PENERIMAAN BARANG: ${rekapItem.tanggal}`;
+  document.getElementById('detailNotaContent').innerHTML = `
+    <table class="pos-table"><thead><tr><th>No PB</th><th>Supplier</th></tr></thead><tbody>
+    ${rekapItem.listPb.map((p) => {
+      const noPb = String(p.no_pb || p.id || '');
+      return `<tr><td><button type="button" class="link-nota" data-no-pb="${escapeHtml(noPb)}"><b>${escapeHtml(noPb)}</b></button></td><td><b>${escapeHtml(p.supplier || p.nama_supplier || '-')}</b></td></tr>`;
+    }).join('')}
+    </tbody></table>
+  `;
+  bukaModalNota();
+}
+
+async function bukaNotaDigitalPenerimaan(noPb) {
+  const header = rekapPbAktif?.listPb.find((item) => String(item.no_pb || item.id) === String(noPb));
+  if (!header) return alert('Nota penerimaan tidak ditemukan.');
+  document.getElementById('modalTitle').textContent = `FAKTUR PENERIMAAN BARANG: ${noPb}`;
+  const content = document.getElementById('detailNotaContent');
+  content.innerHTML = '<div class="text-center py-4">Memuat nota digital...</div>';
+
+  try {
+    const details = dbPbDetail.filter((item) => String(item.no_pb) === String(header.no_pb || header.id));
+    const isRetur = (item) => String(item.status || item.tipe || '').toLowerCase() === 'retur';
+    const itemsTerima = details.filter((item) => !isRetur(item));
+    const itemsRetur = details.filter(isRetur);
+    const totalItems = (items) => items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+    const totalTerima = totalItems(itemsTerima) || Number(header.total_rupiah || 0);
+    const totalRetur = totalItems(itemsRetur);
+    const grandTotal = totalTerima - totalRetur;
+    const bayarCash = Number(header.bayar_cash || 0);
+    const bayarTrf = Number(header.bayar_transfer || 0);
+    const sisaBon = Number(header.sisa_bon || 0);
+    const bonLama = sisaBon + bayarCash + bayarTrf - grandTotal;
+    const dateParts = String(header.tanggal || header.created_at || '').slice(0, 10).split('-');
+    const tanggal = dateParts.length === 3 ? `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}` : '-';
+    const fmt = (v) => Number(v || 0).toLocaleString('id-ID');
+
+    const renderItems = (items, retur) => items.map((item) => {
+      const barang = carikanBarangDetail(item);
+      const nama = barang?.nama_barang || item.nama_barang || 'Barang';
+      const qtyBal = qtyKeBal(Number(item.qty || 0), 'pcs', barang);
+      const qtyText = formatQtyBalOnly(Number(item.qty || 0), 'pcs', barang);
+      const subtotal = Number(item.subtotal || 0);
+      const hargaPerBal = qtyBal ? subtotal / qtyBal : Number(item.harga_satuan || 0);
+      return `<div style="margin-top:4px;${retur ? 'color:red;' : ''}">${retur ? '[RETUR] ' : ''}${escapeHtml(nama)}</div><div class="flex-row" style="${retur ? 'color:red;' : ''}"><span>&nbsp;&nbsp;${escapeHtml(qtyText)} x ${fmt(hargaPerBal)}</span><span>${retur ? '-' : ''}${fmt(subtotal)}</span></div>`;
+    }).join('');
+
+    const receipt = document.createElement('div');
+    receipt.className = 'struk-digital';
+    receipt.innerHTML = `
+      <div style="text-align:center;margin-bottom:10px;"><h2 style="margin:0;font-size:22px;">${escapeHtml(namaTokoLaporan)}</h2><div>${escapeHtml(alamatTokoLaporan)}</div><div class="garis"></div><div style="font-weight:bold;font-size:16px;margin:5px 0;">FAKTUR PENERIMAAN BARANG</div><div class="garis"></div></div>
+      <div class="flex-row"><span>NO: ${escapeHtml(noPb)}</span><span>TGL: ${escapeHtml(tanggal)}</span></div>
+      <div class="flex-row"><span>SPL: ${escapeHtml(header.supplier || header.nama_supplier || '-')}</span><span>OPR: ${escapeHtml(header.penerima || header.nama_penerima || '-')}</span></div><div class="garis"></div>
+      ${itemsTerima.length ? `<div style="font-weight:bold;">DITERIMA:</div>${renderItems(itemsTerima, false)}<div class="garis"></div><div class="flex-row" style="font-weight:bold;"><span>Total Terima:</span><span>Rp ${fmt(totalTerima)}</span></div>` : ''}
+      ${itemsRetur.length ? `<div style="font-weight:bold;margin-top:10px;color:red;">RETUR:</div>${renderItems(itemsRetur, true)}<div class="garis"></div><div class="flex-row" style="font-weight:bold;color:red;"><span>Total Retur:</span><span>Rp ${fmt(totalRetur)}</span></div>` : ''}
+      <div class="garis-tebal"></div><div class="flex-row" style="font-weight:bold;font-size:14px;"><span>GRAND TOTAL BARANG:</span><span>Rp ${fmt(grandTotal)}</span></div><div class="garis"></div>
+      ${bonLama > 0 ? `<div class="flex-row"><span>BON LAMA (Hutang):</span><span>Rp ${fmt(bonLama)}</span></div>` : ''}
+      <div class="flex-row" style="font-weight:bold;font-size:14px;"><span>TOTAL TAGIHAN:</span><span>Rp ${fmt(grandTotal + bonLama)}</span></div><div class="garis"></div>
+      ${bayarCash > 0 ? `<div class="flex-row"><span>Bayar CASH:</span><span>Rp ${fmt(bayarCash)}</span></div>` : ''}
+      ${bayarTrf > 0 ? `<div class="flex-row"><span>Bayar TRF:</span><span>Rp ${fmt(bayarTrf)}</span></div>` : ''}
+      <div class="garis"></div><div class="flex-row" style="font-weight:bold;"><span>${sisaBon < 0 ? 'UANG MUKA/KREDIT:' : 'SISA BON/HUTANG:'}</span><span>Rp ${fmt(Math.abs(sisaBon))}</span></div><div class="garis"></div>
+      <div style="text-align:center;margin-top:20px;font-weight:bold;font-size:12px;">Penerimaan stok sudah ter-update ke dalam sistem.</div>
+    `;
+    const renderArea = document.createElement('div');
+    renderArea.style.cssText = 'position:fixed;left:-10000px;top:0;';
+    renderArea.appendChild(receipt);
+    document.body.appendChild(renderArea);
+    const canvas = await html2canvas(receipt, { scale: 2, backgroundColor: '#ffffff', logging: false });
+    renderArea.remove();
+    content.innerHTML = `<button type="button" class="link-nota" onclick="bukaRincianPenerimaanHarian(rekapPbAktif)">← Kembali ke rincian</button><img class="struk-digital-image" alt="Nota digital" src="${canvas.toDataURL('image/jpeg', 0.9)}">`;
+  } catch (error) {
+    content.innerHTML = '<div>Nota digital gagal dimuat.</div>';
+  }
+}
+
+function bukaRincianDriver(r) {
+  document.getElementById('modalTitle').textContent = `RINCIAN LAPORAN DRIVER: ${r.no_nota || '-'}`;
+  const totalOp = Number(r.uang_jalan || 0) + Number(r.uang_bbm || 0) + Number(r.uang_bongkar || 0) + Number(r.lain_lain || 0);
+  document.getElementById('detailNotaContent').innerHTML = `
+    <div class="space-y-1.5">
+      <div><b>Waktu Setor:</b> ${r.created_at ? new Date(r.created_at).toLocaleString('id-ID') : '-'}</div>
+      <div><b>Armada / Plat:</b> ${escapeHtml(r.plat_nomor || '-')} · <b>Driver:</b> ${escapeHtml(r.nama_driver || '-')}</div>
+      <div><b>Nota / Agen:</b> ${escapeHtml(r.no_nota || '-')} · ${escapeHtml(r.nama_agen || '-')}</div>
+      <div><b>Odometer:</b> ${Number(r.km_input || 0).toLocaleString('id-ID')} KM</div>
+      <hr class="my-2">
+      <div>• Uang Jalan: <b>Rp ${Number(r.uang_jalan || 0).toLocaleString('id-ID')}</b></div>
+      <div>• BBM / Solar: <b>Rp ${Number(r.uang_bbm || 0).toLocaleString('id-ID')}</b></div>
+      <div>• Uang Bongkar: <b>Rp ${Number(r.uang_bongkar || 0).toLocaleString('id-ID')}</b></div>
+      <div>• Lain-lain (${escapeHtml(r.ket_lain_lain || '-')}): <b>Rp ${Number(r.lain_lain || 0).toLocaleString('id-ID')}</b></div>
+      <hr class="my-2">
+      <div class="text-[15px] font-bold">TOTAL BIAYA: Rp ${totalOp.toLocaleString('id-ID')}</div>
+    </div>
+  `;
+  bukaModalNota();
+}
+
+function bukaRincianLabaRugiItem(rincianItem) {
+  const totalOmzet = (rincianItem || []).reduce((s, i) => s + Number(i.totalOmzet || 0), 0);
+  const totalHpp = (rincianItem || []).reduce((s, i) => s + Number(i.totalHpp || 0), 0);
+  const labaBersih = totalOmzet - totalHpp;
+  document.getElementById('modalTitle').textContent = 'AUDIT RINCIAN HPP & LABA RUGI PER ITEM';
+  document.getElementById('detailNotaContent').innerHTML = `
+    <p class="text-[12px] mb-3" style="color:var(--ts)">HPP adalah harga beli per Bal. Total Terjual dikonversi ke Bal untuk menghitung Total HPP.</p>
+    <table class="pos-table">
+      <thead><tr><th>Barang</th><th>Terjual (Bal)</th><th>HPP</th><th>Total HPP</th><th>H. Jual/Bal</th><th>Total Jual</th><th>Laba Kotor</th></tr></thead>
+      <tbody>
+        ${(rincianItem || []).length === 0 ? '<tr><td colspan="7" class="text-center py-4">Tidak ada data</td></tr>' : (rincianItem || []).map((item) => {
+          const labaItem = item.totalOmzet - item.totalHpp;
+          const qtyBal = qtyKeBal(item.qtyPcs, 'pcs', item.barangObj);
+          const hargaJual = qtyBal > 0 ? item.totalOmzet / qtyBal : 0;
+          return `<tr><td><b>${escapeHtml(item.nama)}</b></td><td>${formatQtyBalOnly(item.qtyPcs, 'pcs', item.barangObj)}</td><td style="color:#c2410c;">Rp ${Number(item.hargaBeliBal || 0).toLocaleString('id-ID')}</td><td><b>Rp ${Number(item.totalHpp || 0).toLocaleString('id-ID')}</b></td><td>Rp ${Math.round(hargaJual).toLocaleString('id-ID')}</td><td style="color:var(--dg);"><b>Rp ${Number(item.totalOmzet || 0).toLocaleString('id-ID')}</b></td><td style="color:${labaItem < 0 ? '#b91c1c' : '#15803d'};font-weight:700;">Rp ${labaItem.toLocaleString('id-ID')}</td></tr>`;
+        }).join('')}
+        <tr style="background:#effaf4;"><td colspan="3"><b>TOTAL</b></td><td><b>Rp ${totalHpp.toLocaleString('id-ID')}</b></td><td>-</td><td><b>Rp ${totalOmzet.toLocaleString('id-ID')}</b></td><td style="color:#15803d;"><b>Rp ${labaBersih.toLocaleString('id-ID')}</b></td></tr>
+      </tbody>
+    </table>
+  `;
+  bukaModalNota();
+}
+
+function bukaKartuStokDetail(namaBarang) {
+  document.getElementById('modalTitle').textContent = `RINCIAN KARTU STOK: ${namaBarang}`;
+  const tglMulai = document.getElementById('filterDariTanggal').value;
+  const tglSelesai = document.getElementById('filterSampaiTanggal').value;
+  const riwayat = [];
+
+  dbPbHeader.forEach((h) => {
+    const tglStr = (h.tanggal || h.created_at) ? new Date(h.tanggal || h.created_at).toISOString().split('T')[0] : '';
+    if ((tglMulai && tglStr < tglMulai) || (tglSelesai && tglStr > tglSelesai)) return;
+    dbPbDetail.filter((d) => String(d.no_pb) === String(h.no_pb) || String(d.no_pb) === String(h.id)).forEach((d) => {
+      const matched = carikanBarangDetail(d);
+      const namaBrg = matched ? matched.nama_barang : (d.nama_barang || d.namabarang || '');
+      if (namaBrg.trim().toLowerCase() === namaBarang.trim().toLowerCase()) {
+        riwayat.push({ tanggal: tglStr, keterangan: `Penerimaan: ${h.no_pb || h.id} (${h.supplier || h.nama_supplier || 'Supplier'})`, qty: Number(d.qty || d.jumlah || 0), tipe: 'Masuk', barang: matched });
+      }
+    });
+  });
+
+  dbPengirimanHeader.forEach((k) => {
+    const tglStr = (k.tanggal || k.created_at) ? new Date(k.tanggal || k.created_at).toISOString().split('T')[0] : '';
+    if ((tglMulai && tglStr < tglMulai) || (tglSelesai && tglStr > tglSelesai)) return;
+    dbPengirimanDetail.filter((d) => String(d.pengiriman_id || d.transaksi_pengiriman_id || '') === String(k.id) || String(d.no_nota || '') === String(k.no_nota)).forEach((d) => {
+      const matched = carikanBarangDetail(d);
+      const namaBrg = matched ? matched.nama_barang : (d.nama_barang || d.namabarang || '');
+      if (namaBrg.trim().toLowerCase() === namaBarang.trim().toLowerCase()) {
+        riwayat.push({ tanggal: tglStr, keterangan: `Keluar Agen: ${k.nama_agen || '-'} (Nota: ${k.no_nota || '-'})`, qty: Number(d.qty || d.jumlah || 0), tipe: 'Keluar', barang: matched });
+      }
+    });
+  });
+
+  riwayat.sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
+  document.getElementById('detailNotaContent').innerHTML = `
+    <div class="mb-2"><b>Barang:</b> ${escapeHtml(namaBarang)} · <b>Periode:</b> ${tglMulai} s/d ${tglSelesai}</div>
+    <table class="pos-table"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Qty (Bal)</th><th>Status</th></tr></thead><tbody>
+    ${riwayat.length === 0 ? '<tr><td colspan="4" class="text-center py-4">Tidak ada rincian transaksi</td></tr>' : riwayat.map((r) => `<tr><td>${r.tanggal}</td><td>${escapeHtml(r.keterangan)}</td><td style="color:${r.tipe === 'Masuk' ? '#15803d' : '#b91c1c'};font-weight:700;">${r.tipe === 'Masuk' ? '+' : '-'}${formatQtyBalOnly(r.qty, 'pcs', r.barang)}</td><td>${r.tipe}</td></tr>`).join('')}
+    </tbody></table>
+  `;
+  bukaModalNota();
+}
+
+initLaporan();
+</script>
+</body>
+</html>

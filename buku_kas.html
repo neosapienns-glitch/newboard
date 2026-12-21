@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buku Kas — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Keuangan &amp; Arus Kas</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Buku Kas &amp; <span style="color:var(--orange)">Arus Keuangan</span>
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Otomatis menggabungkan pemasukan POS Kasir, pengeluaran Stok Masuk, serta catatan kas manual Admin dan Karyawan.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <button type="button" onclick="bukaModalKasManual()" class="btn text-[13px] px-5 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Input Kas Manual</span>
+        </button>
+        <a href="laporan.html?tab=salesHarian" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+          <span>Sales Harian</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 grid grid-cols-2 gap-2.5 min-w-[230px]">
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7">Pemasukan (+)</div>
+        <div class="text-[16px] font-semibold mt-0.5" style="color:var(--mint)" id="valSumMasuk">Rp 0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7">Pengeluaran (-)</div>
+        <div class="text-[16px] font-semibold mt-0.5" style="color:var(--orange)" id="valSumKeluar">Rp 0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5 col-span-2">
+        <div class="text-[10px]" style="color:#b8d1c7">Saldo Akhir Kas</div>
+        <div class="text-[20px] font-semibold text-white mt-0.5" id="valSumSaldo">Rp 0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLE PANEL -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="seg" id="containerTabKas">
+        <button type="button" class="on" id="tabAdmin" onclick="switchTab('ADMIN')">Buku Kas Admin</button>
+        <button type="button" id="tabKaryawan" onclick="switchTab('KARYAWAN')">Kas Operasional Karyawan</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="date" id="filterDariTanggal" class="input-field pl-3 py-2 text-[12px] w-auto" onchange="muatSemuaDataKas()">
+        <span class="text-[12px]" style="color:var(--ts)">s/d</span>
+        <input type="date" id="filterSampaiTanggal" class="input-field pl-3 py-2 text-[12px] w-auto" onchange="muatSemuaDataKas()">
+      </div>
+    </div>
+
+    <div class="pos-table-wrap" id="areaTabelBukuKas">
+      <table class="pos-table">
+        <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan (+)</th><th>Pengeluaran (-)</th><th>Saldo</th><th>Sumber</th></tr></thead>
+        <tbody><tr><td colspan="6" class="text-center py-8" style="color:var(--ts)">Memuat data kas...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Ringkasan Periode</h3>
+    <div class="space-y-2 text-[12px]">
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Mode Kas</span><span class="font-semibold" id="aside-kas-mode">Admin / Utama</span></div>
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Pemasukan (+)</span><span class="font-semibold text-[#15803d]" id="aside-masuk">Rp 0</span></div>
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Pengeluaran (-)</span><span class="font-semibold text-[#c2410c]" id="aside-keluar">Rp 0</span></div>
+      <div class="flex justify-between py-1.5"><span style="color:var(--ts)">Saldo Akhir</span><span class="font-semibold text-[14px]" style="color:var(--dg)" id="aside-saldo">Rp 0</span></div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Keuangan</h3>
+    <div class="space-y-1">
+      <a href="payroll.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Payroll &amp; Produksi</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Upah, kasbon &amp; cetak slip gaji</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="kontrol_bon_supplier.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--beige);color:var(--dg)"><i data-lucide="receipt" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Kontrol Bon Supplier</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Pantau hutang &amp; bayar bon</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="bayar_bon.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="credit-card" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Bayar Bon Agen</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Terima pelunasan bon &amp; cicilan</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<!-- MODAL INPUT KAS MANUAL -->
+<div id="modalKasManual" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="card-static w-full max-w-[440px] p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="modalKasTitle" class="text-[17px] font-semibold">Input Kas Manual</h3>
+      <button type="button" onclick="document.getElementById('modalKasManual').classList.add('hidden')" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0]">✕</button>
+    </div>
+    <div class="space-y-3.5">
+      <div>
+        <label for="inJenisKas" class="block text-[12px] font-medium mb-1">Jenis Transaksi *</label>
+        <select id="inJenisKas" class="input-field pl-4">
+          <option value="MASUK">Pemasukan (+)</option>
+          <option value="KELUAR">Pengeluaran (-)</option>
+        </select>
+      </div>
+      <div>
+        <label for="inTanggalKas" class="block text-[12px] font-medium mb-1">Tanggal *</label>
+        <input type="date" id="inTanggalKas" class="input-field pl-4">
+      </div>
+      <div>
+        <label for="inJumlahKas" class="block text-[12px] font-medium mb-1">Jumlah Nominal (Rp) *</label>
+        <input type="number" id="inJumlahKas" class="input-field pl-4" placeholder="Contoh: 50000">
+      </div>
+      <div>
+        <label for="inKeteranganKas" class="block text-[12px] font-medium mb-1">Keterangan / Keperluan *</label>
+        <textarea id="inKeteranganKas" rows="3" class="input-field pl-4 resize-none" placeholder="Contoh: Beli alat kebersihan toko"></textarea>
+      </div>
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" class="btn flex-1 py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)" onclick="document.getElementById('modalKasManual').classList.add('hidden')">Batal</button>
+        <button type="button" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)" onclick="simpanKasManual()">Simpan Data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  formatRp,
+  escapeHtml,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'buku_kas',
+  pageBadge: 'Buku Kas',
+  pageSubtitle: 'Arus kas masuk, keluar & saldo harian',
+  onLogout: doLogout
+});
+
+let toko_id = null;
+let activeTabKas = 'ADMIN';
+let isKaryawan = false;
+let dbKasManual = [], dbStokMasuk = [], dbSalesPos = [];
+
+function setDefaultDates() {
+  const today = new Date();
+  const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  document.getElementById('filterDariTanggal').value = localToday;
+  document.getElementById('filterSampaiTanggal').value = localToday;
+  document.getElementById('inTanggalKas').value = localToday;
+}
+setDefaultDates();
+
+function switchTab(tabName) {
+  activeTabKas = tabName;
+  document.getElementById('tabAdmin').classList.toggle('on', tabName === 'ADMIN');
+  document.getElementById('tabKaryawan').classList.toggle('on', tabName === 'KARYAWAN');
+  document.getElementById('aside-kas-mode').textContent = tabName === 'ADMIN' ? 'Admin / Utama' : 'Operasional Karyawan';
+  renderBukuKas();
+}
+
+async function initBukuKas() {
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  toko_id = ctx.profile?.toko_id || null;
+  document.title = `Buku Kas — ${ctx.shell.storeName}`;
+  applyShellToDom(ctx.shell, doLogout);
+
+  const role = (ctx.profile?.role || '').toLowerCase();
+  isKaryawan = role === 'karyawan';
+  if (isKaryawan) {
+    document.getElementById('tabAdmin').style.display = 'none';
+    switchTab('KARYAWAN');
+  } else {
+    switchTab('ADMIN');
+  }
+  await muatSemuaDataKas();
+}
+
+async function muatSemuaDataKas() {
+  if (!toko_id) return;
+  const [resKas, resStok, resSales] = await Promise.all([
+    _supabase.from('kas_manual').select('*').eq('toko_id', toko_id),
+    _supabase.from('pembelian_header').select('*').eq('toko_id', toko_id),
+    _supabase.from('transaksi_pengiriman').select('*').eq('toko_id', toko_id)
+  ]);
+  dbKasManual = resKas.data || [];
+  dbStokMasuk = resStok.data || [];
+  dbSalesPos = resSales.data || [];
+  renderBukuKas();
+}
+
+function bukaModalKasManual() {
+  document.getElementById('inJumlahKas').value = '';
+  document.getElementById('inKeteranganKas').value = '';
+  document.getElementById('modalKasTitle').textContent = activeTabKas === 'ADMIN' ? 'Input Kas Manual (ADMIN)' : 'Input Kas Manual (KARYAWAN)';
+  document.getElementById('modalKasManual').classList.remove('hidden');
+}
+
+async function simpanKasManual() {
+  const jenis = document.getElementById('inJenisKas').value;
+  const tanggal = document.getElementById('inTanggalKas').value;
+  const jumlah = Number(document.getElementById('inJumlahKas').value) || 0;
+  const keterangan = document.getElementById('inKeteranganKas').value.trim();
+
+  if (!tanggal || jumlah <= 0 || !keterangan) {
+    return showToast('Data belum lengkap', 'Lengkapi tanggal, nominal (> 0), dan keterangan.', 'var(--orange)');
+  }
+
+  const { error } = await _supabase.from('kas_manual').insert([{
+    toko_id, tanggal: new Date(tanggal).toISOString(), jenis, jumlah, keterangan, kategori_kas: activeTabKas
+  }]);
+
+  if (error) showToast('Gagal menyimpan', error.message, 'var(--orange)');
+  else {
+    document.getElementById('modalKasManual').classList.add('hidden');
+    await muatSemuaDataKas();
+    showToast('Kas dicatat', `${jenis === 'MASUK' ? 'Pemasukan' : 'Pengeluaran'} ${formatRp(jumlah)} tersimpan.`, 'var(--mint)');
+  }
+}
+
+function filterByWaktu(data, dateKey) {
+  const tglMulai = document.getElementById('filterDariTanggal').value;
+  const tglSelesai = document.getElementById('filterSampaiTanggal').value;
+  return data.filter((item) => {
+    const rawDate = item[dateKey] || item.created_at || item.tgl_transaksi;
+    if (!rawDate) return false;
+    const d = new Date(rawDate);
+    const itemDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (tglMulai && itemDateStr < tglMulai) return false;
+    if (tglSelesai && itemDateStr > tglSelesai) return false;
+    return true;
+  });
+}
+
+function renderBukuKas() {
+  const tglMulai = document.getElementById('filterDariTanggal').value;
+  const filteredKas = filterByWaktu(dbKasManual, 'tanggal');
+  const filteredStok = filterByWaktu(dbStokMasuk, 'tanggal');
+  const filteredSales = filterByWaktu(dbSalesPos, 'tanggal');
+
+  let saldoAwal = 0;
+  if (tglMulai) {
+    dbKasManual.forEach((km) => {
+      const kategori = km.kategori_kas || 'ADMIN';
+      if (activeTabKas === 'ADMIN' && kategori === 'KARYAWAN') return;
+      if (activeTabKas === 'KARYAWAN' && kategori !== 'KARYAWAN') return;
+      const rawDate = km.tanggal || km.created_at;
+      if (!rawDate) return;
+      if (rawDate.split('T')[0] < tglMulai) {
+        const nominal = Number(km.jumlah || km.nominal || 0);
+        if (km.jenis === 'MASUK') saldoAwal += nominal;
+        if (km.jenis === 'KELUAR') saldoAwal -= nominal;
+      }
+    });
+    if (activeTabKas === 'ADMIN') {
+      dbStokMasuk.forEach((st) => {
+        const rawDate = st.tanggal || st.created_at;
+        if (rawDate && rawDate.split('T')[0] < tglMulai) saldoAwal -= Number(st.total_rupiah || st.total || st.jumlah || 0);
+      });
+      dbSalesPos.forEach((sl) => {
+        const rawDate = sl.tanggal || sl.created_at || sl.tgl_transaksi;
+        if (rawDate && rawDate.split('T')[0] < tglMulai) saldoAwal += Number(sl.total_kirim || sl.total || sl.grand_total || sl.jumlah || 0);
+      });
+    }
+  }
+
+  let totalMasuk = 0, totalKeluar = 0;
+  const listBuku = [];
+
+  filteredKas.forEach((km) => {
+    const kategori = km.kategori_kas || 'ADMIN';
+    if (activeTabKas === 'ADMIN' && kategori === 'KARYAWAN') return;
+    if (activeTabKas === 'KARYAWAN' && kategori !== 'KARYAWAN') return;
+    const nominal = Number(km.jumlah || km.nominal || 0);
+    if (km.jenis === 'MASUK') totalMasuk += nominal;
+    if (km.jenis === 'KELUAR') totalKeluar += nominal;
+    listBuku.push({ id: km.id, tanggal: km.tanggal || km.created_at, keterangan: km.keterangan || '-', masuk: km.jenis === 'MASUK' ? nominal : 0, keluar: km.jenis === 'KELUAR' ? nominal : 0, isManual: true });
+  });
+
+  if (activeTabKas === 'ADMIN') {
+    filteredStok.forEach((st) => {
+      const nominalPb = Number(st.total_rupiah || st.total || st.jumlah || 0);
+      totalKeluar += nominalPb;
+      listBuku.push({ id: st.id, tanggal: st.tanggal || st.created_at, keterangan: `Stok Masuk (No PB: ${st.no_pb || st.id} - ${st.supplier || 'Supplier'})`, masuk: 0, keluar: nominalPb, isManual: false });
+    });
+    filteredSales.forEach((sl) => {
+      const nominalSales = Number(sl.total_kirim || sl.total || sl.grand_total || sl.jumlah || 0);
+      if (nominalSales > 0) {
+        totalMasuk += nominalSales;
+        listBuku.push({ id: sl.id, tanggal: sl.tanggal || sl.created_at || sl.tgl_transaksi, keterangan: `POS Kasir (Nota: ${sl.no_nota || '-'} - ${sl.nama_agen || 'Pelanggan'})`, masuk: nominalSales, keluar: 0, isManual: false });
+      }
+    });
+  }
+
+  const saldoAkhir = saldoAwal + totalMasuk - totalKeluar;
+  document.getElementById('valSumMasuk').textContent = formatRp(totalMasuk);
+  document.getElementById('valSumKeluar').textContent = formatRp(totalKeluar);
+  document.getElementById('valSumSaldo').textContent = formatRp(saldoAkhir);
+  document.getElementById('aside-masuk').textContent = formatRp(totalMasuk);
+  document.getElementById('aside-keluar').textContent = formatRp(totalKeluar);
+  document.getElementById('aside-saldo').textContent = formatRp(saldoAkhir);
+
+  listBuku.sort((a, b) => new Date(a.tanggal || 0) - new Date(b.tanggal || 0));
+
+  let rowsHtml = `<tr style="background:#f5f8f6;"><td>-</td><td><b>SALDO AWAL PERIODE</b></td><td>-</td><td>-</td><td style="color:var(--dg);"><b>${formatRp(saldoAwal)}</b></td><td>-</td></tr>`;
+  if (listBuku.length > 0) {
+    let runningSaldo = saldoAwal;
+    listBuku.forEach((item) => {
+      runningSaldo = runningSaldo + item.masuk - item.keluar;
+      const tglFmt = item.tanggal ? new Date(item.tanggal).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+      const aksiBtn = item.isManual
+        ? `<button type="button" class="btn px-2.5 py-1 text-[11px]" style="background:#fdf0ea;color:#9a3b1b" onclick="hapusKasManual('${escapeHtml(item.id)}')">Hapus</button>`
+        : `<span class="badge-pill badge-neutral">Otomatis</span>`;
+      rowsHtml += `<tr>
+        <td>${tglFmt}</td>
+        <td>${escapeHtml(item.keterangan)}</td>
+        <td style="color:#15803d;font-weight:600;">${item.masuk > 0 ? '+ ' + formatRp(item.masuk) : '-'}</td>
+        <td style="color:#b91c1c;font-weight:600;">${item.keluar > 0 ? '- ' + formatRp(item.keluar) : '-'}</td>
+        <td><b>${formatRp(runningSaldo)}</b></td>
+        <td class="text-center">${aksiBtn}</td>
+      </tr>`;
+    });
+  } else {
+    rowsHtml += `<tr><td colspan="6" class="text-center py-6" style="color:var(--ts)">Belum ada catatan kas pada periode ini.</td></tr>`;
+  }
+
+  document.getElementById('areaTabelBukuKas').innerHTML = `
+    <table class="pos-table">
+      <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pemasukan (+)</th><th>Pengeluaran (-)</th><th>Saldo</th><th class="text-center">Sumber</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+async function hapusKasManual(id) {
+  if (!confirm('Yakin ingin menghapus catatan kas manual ini?')) return;
+  const { error } = await _supabase.from('kas_manual').delete().eq('id', id);
+  if (error) showToast('Gagal menghapus', error.message, 'var(--orange)');
+  else {
+    await muatSemuaDataKas();
+    showToast('Catatan dihapus', 'Data kas diperbarui.', 'var(--mint)');
+  }
+}
+
+initBukuKas();
+</script>
+</body>
+</html>

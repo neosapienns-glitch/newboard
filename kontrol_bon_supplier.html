@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontrol Bon Supplier — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Hutang Pemasok</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Kontrol <span style="color:var(--orange)">Bon Hutang</span> Supplier
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Pantau saldo hutang tiap supplier dari transaksi Stok Masuk dan langsung proses pelunasan atau cicilan.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <a href="bayar_bon.html" class="btn text-[13px] px-5 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="credit-card" class="w-4 h-4"></i> Bayar Bon
+        </a>
+        <a href="stok_masuk.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i> Stok Masuk
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 grid grid-cols-2 gap-2.5 min-w-[220px]">
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7">Supplier Bon</div>
+        <div class="text-[20px] font-semibold text-white mt-0.5" id="statSupplierBon">0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5">
+        <div class="text-[10px]" style="color:#b8d1c7">Supplier Lunas</div>
+        <div class="text-[20px] font-semibold mt-0.5" style="color:var(--mint)" id="statSupplierLunas">0</div>
+      </div>
+      <div class="glass rounded-[18px] px-4 py-2.5 col-span-2">
+        <div class="text-[10px]" style="color:#b8d1c7">Total Saldo Bon</div>
+        <div class="text-[18px] font-semibold mt-0.5" style="color:var(--orange)" id="statTotalBon">Rp 0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLE PANEL -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="seg" id="status-seg">
+        <button type="button" class="on" data-status="all">Semua</button>
+        <button type="button" data-status="bon">Ada Bon</button>
+        <button type="button" data-status="lunas">Lunas</button>
+      </div>
+      <select id="filterStatus" class="hidden" onchange="renderTable()">
+        <option value="all">Semua Status</option>
+        <option value="bon">Ada Bon</option>
+        <option value="lunas">Lunas</option>
+      </select>
+
+      <div class="input-wrap w-full sm:w-[260px]">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+        <input id="searchSupplier" class="input-field py-2 text-[13px]" type="text" placeholder="Cari supplier atau HP..." oninput="renderTable()">
+      </div>
+    </div>
+
+    <div class="pos-table-wrap">
+      <table class="pos-table">
+        <thead>
+          <tr><th>Nama Supplier</th><th>Kontak</th><th>Alamat</th><th class="text-right">Saldo Bon</th><th>Status</th><th class="text-center">Aksi</th></tr>
+        </thead>
+        <tbody id="tbodySupplierBon"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Ringkasan Hutang</h3>
+    <div class="space-y-2 text-[12px]">
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Supplier Bon Aktif</span><span class="font-semibold" id="aside-bon-cnt">0</span></div>
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Supplier Lunas</span><span class="font-semibold text-[#15803d]" id="aside-lunas-cnt">0</span></div>
+      <div class="flex justify-between py-1.5"><span style="color:var(--ts)">Total Tagihan Bon</span><span class="font-semibold text-[#c2410c]" id="aside-total-bon">Rp 0</span></div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Terkait</h3>
+    <div class="space-y-1">
+      <a href="bayar_bon.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="credit-card" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Terima / Bayar Bon</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Catat cicilan atau pelunasan</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="laporan.html?tab=penerimaan" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="package-plus" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Laporan Penerimaan PB</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Riwayat faktur masuk supplier</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  formatRp,
+  escapeHtml,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'kontrol_bon_supplier',
+  pageBadge: 'Bon Supplier',
+  pageSubtitle: 'Kontrol hutang & pembayaran ke supplier',
+  onLogout: doLogout
+});
+
+let profileTokoId = null;
+let allSupplierData = [];
+
+document.getElementById('status-seg').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.getElementById('status-seg').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('filterStatus').value = btn.dataset.status;
+    renderTable();
+  });
+});
+
+function renderTable() {
+  const search = (document.getElementById('searchSupplier').value || '').toLowerCase();
+  const filterStatus = document.getElementById('filterStatus').value;
+  const tbody = document.getElementById('tbodySupplierBon');
+
+  let data = allSupplierData.filter((item) => {
+    const jenis = (item.type_agen || item.tipe_agen || '').toString().toLowerCase();
+    return jenis.includes('supplier');
+  });
+
+  data = data.filter((item) => Number(item.saldo_bon || 0) > 0 || filterStatus === 'all' || filterStatus === 'lunas');
+  if (filterStatus === 'bon') data = data.filter((item) => Number(item.saldo_bon || 0) > 0);
+  if (filterStatus === 'lunas') data = data.filter((item) => Number(item.saldo_bon || 0) <= 0);
+  if (search) {
+    data = data.filter((item) => (item.nama_agen || '').toLowerCase().includes(search) || (item.no_hp || item.no_wa || '').toLowerCase().includes(search));
+  }
+
+  const bonCount = data.filter((item) => Number(item.saldo_bon || 0) > 0).length;
+  const totalBon = data.reduce((sum, item) => sum + Number(item.saldo_bon || 0), 0);
+  const lunasCount = allSupplierData.filter((item) => {
+    const jenis = (item.type_agen || item.tipe_agen || '').toString().toLowerCase();
+    return jenis.includes('supplier') && Number(item.saldo_bon || 0) <= 0;
+  }).length;
+
+  document.getElementById('statSupplierBon').textContent = bonCount;
+  document.getElementById('statTotalBon').textContent = formatRp(totalBon);
+  document.getElementById('statSupplierLunas').textContent = lunasCount;
+  document.getElementById('aside-bon-cnt').textContent = bonCount;
+  document.getElementById('aside-lunas-cnt').textContent = lunasCount;
+  document.getElementById('aside-total-bon').textContent = formatRp(totalBon);
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8" style="color:var(--ts)">Tidak ada supplier yang sesuai filter.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map((item) => {
+    const saldo = Number(item.saldo_bon || 0);
+    const status = saldo > 0 ? 'BON AKTIF' : 'LUNAS';
+    const badgeClass = saldo > 0 ? 'badge-danger' : 'badge-mint';
+    return `
+      <tr>
+        <td class="font-semibold" style="color:var(--dg)">${escapeHtml(item.nama_agen || '-')}</td>
+        <td>${escapeHtml(item.no_hp || item.no_wa || '-')}</td>
+        <td class="max-w-[200px] truncate">${escapeHtml(item.alamat || '-')}</td>
+        <td class="text-right font-semibold">${formatRp(saldo)}</td>
+        <td><span class="badge-pill ${badgeClass}">${status}</span></td>
+        <td class="text-center">
+          <button type="button" onclick="bayarSupplier('${escapeHtml(item.id)}')" class="btn px-3.5 py-1.5 text-[11px]" style="background:var(--mint);color:var(--dg)">Bayar</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function bayarSupplier(agenId) {
+  window.location.href = `bayar_bon.html?agen_id=${encodeURIComponent(agenId)}`;
+}
+
+async function verifikasiSesi() {
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+  profileTokoId = ctx.profile?.toko_id || null;
+  document.title = `Kontrol Bon Supplier — ${ctx.shell.storeName}`;
+  applyShellToDom(ctx.shell, doLogout);
+
+  const { data, error } = await _supabase.from('agen').select('*').eq('toko_id', profileTokoId).order('saldo_bon', { ascending: false });
+  if (error) { showToast('Gagal memuat data', error.message, 'var(--orange)'); return; }
+  allSupplierData = data || [];
+  renderTable();
+}
+
+verifikasiSesi();
+</script>
+</body>
+</html>

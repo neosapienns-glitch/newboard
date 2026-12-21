@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PosApp — Memuat Workspace</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body class="flex items-center justify-center min-h-screen">
+  <div class="card-static p-8 text-center max-w-sm w-full">
+    <div class="w-12 h-12 rounded-2xl mx-auto mb-3 grid place-items-center" style="background:var(--dg);color:var(--mint)">
+      <span style="font-size:20px;font-weight:700">P</span>
+    </div>
+    <div class="text-[16px] font-semibold" style="color:var(--dg)">PosApp Workspace</div>
+    <p class="text-[13px] mt-1 mb-5" style="color:var(--ts)">Memeriksa sesi login...</p>
+    <div class="flex justify-center gap-3 text-[13px] font-semibold">
+      <a href="login.html" class="btn px-4 py-2" style="background:var(--dg);color:#fff">Masuk</a>
+      <a href="dashboard.html" class="btn px-4 py-2" style="background:var(--soft);color:var(--dg)">Dashboard</a>
+    </div>
+  </div>
+  <script src="assets/app.js"></script>
+  <script>
+    (async function () {
+      try {
+        const sb = window.NewboardApp.createSupabaseClient();
+        const { data } = await sb.auth.getSession();
+        window.location.replace(data?.session ? 'dashboard.html' : 'login.html');
+      } catch (e) {
+        window.location.replace('login.html');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stok Opname — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .stock-input {
+    width: 120px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1.5px solid #d5e0da;
+    background: #f9fbfa;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--tp);
+    outline: none;
+  }
+  .stock-input:focus {
+    background: #fff;
+    border-color: var(--dg);
+    box-shadow: 0 0 0 3px rgba(167, 243, 208, 0.35);
+  }
+  .difference { font-weight: 700; font-size: 13px; }
+  .difference.positive { color: #15803d; }
+  .difference.negative { color: #c2410c; }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Audit Persediaan</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Stok <span style="color:var(--orange)">Opname</span> Fisik
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Bandingkan stok sistem dengan hitungan fisik di gudang dalam satuan terkecil, lalu simpan koreksi selisihnya.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <button id="saveButton" type="button" disabled class="btn text-[13px] px-5 py-2 disabled:opacity-50" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Simpan Penyesuaian</span>
+        </button>
+        <button id="reloadButton" type="button" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Muat Ulang</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2.5">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[200px]">
+        <div class="text-[11px]" style="color:#b8d1c7">Perlu Penyesuaian</div>
+        <div class="text-[22px] font-semibold text-white mt-0.5"><span id="changedProducts">0</span> Item</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)">Selisih bersih: <span id="netDifference">0</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOTICE -->
+  <div id="notice" class="hidden rounded-2xl px-4 py-3 text-[13px] font-medium border" role="status" aria-live="polite"></div>
+
+  <!-- TABLE PANEL -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="input-wrap w-full sm:w-[320px]">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+        <input id="searchInput" type="search" class="input-field py-2 text-[13px]" placeholder="Cari nama atau kode barang...">
+      </div>
+      <label class="inline-flex items-center gap-2 text-[12px] font-medium cursor-pointer" style="color:var(--ts)">
+        <input id="changesOnly" type="checkbox" class="w-4 h-4 accent-[#0D2B24]">
+        <span>Tampilkan yang sudah dihitung saja</span>
+      </label>
+    </div>
+
+    <div class="pos-table-wrap">
+      <table class="pos-table">
+        <thead>
+          <tr>
+            <th>Kode</th>
+            <th>Barang</th>
+            <th>Stok Sistem</th>
+            <th>Stok Fisik</th>
+            <th>Selisih</th>
+          </tr>
+        </thead>
+        <tbody id="productRows">
+          <tr><td colspan="5" class="text-center py-8" style="color:var(--ts)">Memuat data barang...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-[11px] mt-3" style="color:var(--ts)">Masukkan jumlah fisik dalam satuan terkecil sesuai data barang. Baris yang kosong tidak akan mengubah stok.</p>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-semibold">Ringkasan Opname</h3>
+      <span class="badge-pill badge-soft"><span id="totalProducts">0</span> barang</span>
+    </div>
+    <div class="space-y-2.5 text-[12px]">
+      <div class="flex justify-between py-2 border-b border-[#eef2f0]">
+        <span style="color:var(--ts)">Total Barang Terdaftar</span>
+        <span class="font-semibold" id="aside-total-products">0</span>
+      </div>
+      <div class="flex justify-between py-2 border-b border-[#eef2f0]">
+        <span style="color:var(--ts)">Sudah Dihitung</span>
+        <span class="font-semibold" id="aside-counted-products">0</span>
+      </div>
+      <div class="flex justify-between py-2">
+        <span style="color:var(--ts)">Selisih Bersih</span>
+        <span class="font-semibold" id="aside-net-diff">0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Terkait</h3>
+    <div class="space-y-1">
+      <a href="barang.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="package" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Master Barang</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Cek satuan terkecil &amp; konversi</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="laporan.html?tab=kartuStok" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="clipboard-list" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Kartu Stok</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Mutasi masuk &amp; keluar periode</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'stok_opname',
+  pageBadge: 'Stok Opname',
+  pageSubtitle: 'Koreksi selisih stok sistem vs gudang',
+  onLogout: doLogout
+});
+
+const state = { tokoId: null, products: [], saving: false };
+const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
+
+function formatQty(value) { return numberFormat.format(value); }
+
+function showNotice(message, type) {
+  const notice = document.getElementById('notice');
+  notice.textContent = message;
+  notice.classList.remove('hidden');
+  if (type === 'error') {
+    notice.style.background = '#fdf0ea';
+    notice.style.borderColor = '#f7cbb8';
+    notice.style.color = '#9a3b1b';
+  } else {
+    notice.style.background = 'var(--soft)';
+    notice.style.borderColor = '#bfe9d3';
+    notice.style.color = 'var(--dg)';
+  }
+}
+
+function getCountedProducts() {
+  return state.products.filter((product) => product.countedStock !== null);
+}
+
+function updateSummary() {
+  const counted = getCountedProducts();
+  const invalidCount = counted.some((product) => !Number.isFinite(product.countedStock) || product.countedStock < 0);
+  const changed = counted.filter((product) => Number.isFinite(product.countedStock) && product.countedStock !== product.currentStock);
+  const netDifference = changed.reduce((sum, product) => sum + product.countedStock - product.currentStock, 0);
+
+  document.getElementById('totalProducts').textContent = formatQty(state.products.length);
+  document.getElementById('aside-total-products').textContent = formatQty(state.products.length);
+  document.getElementById('aside-counted-products').textContent = formatQty(counted.length);
+  document.getElementById('changedProducts').textContent = invalidCount ? `${formatQty(changed.length)} · cek` : formatQty(changed.length);
+  document.getElementById('netDifference').textContent = formatQty(netDifference);
+  document.getElementById('aside-net-diff').textContent = formatQty(netDifference);
+  document.getElementById('saveButton').disabled = state.saving || invalidCount || changed.length === 0;
+}
+
+function updateDifferenceCell(element, product) {
+  if (product.countedStock === null) {
+    element.textContent = '—';
+    element.className = 'difference';
+    return;
+  }
+  if (!Number.isFinite(product.countedStock) || product.countedStock < 0) {
+    element.textContent = 'Periksa angka';
+    element.className = 'difference negative';
+    return;
+  }
+  const difference = product.countedStock - product.currentStock;
+  element.textContent = `${difference > 0 ? '+' : ''}${formatQty(difference)}`;
+  element.className = `difference${difference > 0 ? ' positive' : difference < 0 ? ' negative' : ''}`;
+}
+
+function renderProducts() {
+  const tbody = document.getElementById('productRows');
+  const query = document.getElementById('searchInput').value.trim().toLocaleLowerCase('id-ID');
+  const changesOnly = document.getElementById('changesOnly').checked;
+  const filtered = state.products.filter((product) => {
+    const matchesQuery = `${product.code} ${product.name} ${product.category}`.toLocaleLowerCase('id-ID').includes(query);
+    return matchesQuery && (!changesOnly || product.countedStock !== null);
+  });
+
+  tbody.replaceChildren();
+  if (filtered.length === 0) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 5;
+    cell.className = 'text-center py-8';
+    cell.style.color = 'var(--ts)';
+    cell.textContent = state.products.length ? 'Tidak ada barang yang cocok dengan pencarian.' : 'Belum ada data barang.';
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    updateSummary();
+    return;
+  }
+
+  filtered.forEach((product) => {
+    const row = document.createElement('tr');
+
+    const codeCell = document.createElement('td');
+    codeCell.className = 'font-mono text-[12px]';
+    codeCell.style.color = 'var(--ts)';
+    codeCell.textContent = product.code || '-';
+    row.appendChild(codeCell);
+
+    const nameCell = document.createElement('td');
+    const name = document.createElement('div');
+    name.className = 'font-semibold text-[13px]';
+    name.style.color = 'var(--dg)';
+    name.textContent = product.name;
+    const meta = document.createElement('div');
+    meta.className = 'text-[11px]';
+    meta.style.color = 'var(--ts)';
+    meta.textContent = product.category || 'Tanpa kategori';
+    nameCell.append(name, meta);
+    row.appendChild(nameCell);
+
+    const systemCell = document.createElement('td');
+    systemCell.className = 'font-medium';
+    systemCell.textContent = formatQty(product.currentStock);
+    row.appendChild(systemCell);
+
+    const countCell = document.createElement('td');
+    const input = document.createElement('input');
+    input.className = 'stock-input';
+    input.type = 'number';
+    input.min = '0';
+    input.step = 'any';
+    input.inputMode = 'decimal';
+    input.placeholder = 'Hitung...';
+    input.value = product.countedStock === null ? '' : String(product.countedStock);
+    input.disabled = state.saving;
+    input.addEventListener('input', () => {
+      const value = input.value.trim();
+      product.countedStock = value === '' ? null : input.valueAsNumber;
+      updateDifferenceCell(difference, product);
+      updateSummary();
+    });
+    countCell.appendChild(input);
+    row.appendChild(countCell);
+
+    const differenceCell = document.createElement('td');
+    const difference = document.createElement('span');
+    difference.className = 'difference';
+    updateDifferenceCell(difference, product);
+    differenceCell.appendChild(difference);
+    row.appendChild(differenceCell);
+
+    tbody.appendChild(row);
+  });
+  updateSummary();
+}
+
+async function loadProducts() {
+  const { data, error } = await _supabase
+    .from('barang')
+    .select('id, toko_id, kode_barang, nama_barang, kategori, satuan_jenis, stok_sekarang')
+    .eq('toko_id', state.tokoId)
+    .order('nama_barang');
+  if (error) throw error;
+
+  state.products = (data || []).map((item) => {
+    const currentStock = Number(item.stok_sekarang ?? 0);
+    const kind = (item.satuan_jenis || 'pcs').toLocaleLowerCase('id-ID');
+    const unit = kind === 'kg' ? 'Kg' : kind === 'lembar' ? 'Lembar' : 'Pcs';
+    return {
+      id: item.id,
+      code: item.kode_barang || '',
+      name: item.nama_barang || '(Tanpa nama)',
+      category: `${item.kategori || 'Tanpa kategori'} · ${unit}`,
+      currentStock: Number.isFinite(currentStock) ? currentStock : 0,
+      rawStock: item.stok_sekarang,
+      countedStock: null
+    };
+  });
+  renderProducts();
+}
+
+async function initialize() {
+  try {
+    const ctx = await requireAuthContext(_supabase);
+    if (!ctx) return;
+
+    state.tokoId = ctx.profile?.toko_id || null;
+    if (!state.tokoId) throw new Error('Profil pengguna belum terhubung ke toko.');
+
+    document.title = `Stok Opname — ${ctx.shell.storeName}`;
+    applyShellToDom(ctx.shell, doLogout);
+    await loadProducts();
+  } catch (error) {
+    showNotice(`Gagal memuat data: ${error.message || 'Kesalahan tidak diketahui.'}`, 'error');
+    document.getElementById('productRows').innerHTML = '<tr><td colspan="5" class="text-center py-8" style="color:var(--ts)">Data tidak dapat dimuat.</td></tr>';
+  }
+}
+
+async function saveAdjustments() {
+  const changed = getCountedProducts().filter((product) => product.countedStock !== product.currentStock);
+  if (changed.length === 0 || state.saving) return;
+  if (changed.some((product) => !Number.isFinite(product.countedStock) || product.countedStock < 0)) {
+    showNotice('Jumlah stok fisik harus berupa angka nol atau lebih.', 'error');
+    return;
+  }
+  if (!window.confirm(`Simpan penyesuaian untuk ${changed.length} barang? Stok master akan langsung diperbarui.`)) return;
+
+  state.saving = true;
+  document.getElementById('saveButton').textContent = 'Menyimpan...';
+  document.getElementById('reloadButton').disabled = true;
+  renderProducts();
+
+  const failures = [];
+  let saved = 0;
+  for (const product of changed) {
+    try {
+      let query = _supabase.from('barang').update({ stok_sekarang: product.countedStock }).eq('id', product.id).eq('toko_id', state.tokoId);
+      query = product.rawStock === null ? query.is('stok_sekarang', null) : query.eq('stok_sekarang', product.rawStock);
+      const { data, error } = await query.select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        failures.push(`${product.name}: stok berubah sejak dimuat.`);
+        continue;
+      }
+      product.currentStock = product.countedStock;
+      product.rawStock = product.countedStock;
+      saved += 1;
+    } catch (error) {
+      failures.push(`${product.name}: ${error.message || 'gagal diperbarui.'}`);
+    }
+  }
+
+  state.saving = false;
+  document.getElementById('saveButton').innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Simpan Penyesuaian</span>';
+  document.getElementById('reloadButton').disabled = false;
+  renderProducts();
+  lucide.createIcons();
+
+  if (failures.length) {
+    showNotice(`${saved} barang disimpan. ${failures.length} gagal: ${failures.join(' ')}`, 'error');
+  } else {
+    showNotice(`${saved} penyesuaian stok berhasil disimpan.`, 'success');
+    showToast('Stok opname tersimpan', `${saved} barang diperbarui.`, 'var(--mint)');
+  }
+}
+
+document.getElementById('searchInput').addEventListener('input', renderProducts);
+document.getElementById('changesOnly').addEventListener('change', renderProducts);
+document.getElementById('saveButton').addEventListener('click', saveAdjustments);
+document.getElementById('reloadButton').addEventListener('click', async () => {
+  if (getCountedProducts().length && !window.confirm('Muat ulang data akan menghapus hitungan yang belum disimpan. Lanjutkan?')) return;
+  const button = document.getElementById('reloadButton');
+  button.disabled = true;
+  try {
+    await loadProducts();
+    showNotice('Data barang berhasil dimuat ulang.', 'success');
+  } catch (error) {
+    showNotice(`Gagal memuat ulang data: ${error.message || 'Kesalahan tidak diketahui.'}`, 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+initialize();
+</script>
+</body>
+</html>

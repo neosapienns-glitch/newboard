@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Superadmin — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<main id="app-workspace" class="layout-single col">
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Kontrol Multi-Toko</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        👑 Panel <span style="color:var(--orange)">Superadmin</span>
+      </h1>
+      <p class="text-[12px] mt-1.5" style="color:#b8d1c7">
+        Aktifkan atau arsipkan toko, ubah profil, dan atur izin menu halaman per toko tanpa menghapus data transaksi.
+      </p>
+    </div>
+  </section>
+
+  <div id="message" class="hidden rounded-2xl px-4 py-3 text-[13px] font-semibold" role="status" aria-live="polite"></div>
+
+  <section class="card p-5 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-[17px] font-semibold">Kontrol Toko</h2>
+        <p class="text-[12px]" style="color:var(--ts)">Pilih toko untuk mengelola profil dan hak akses menu</p>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="input-wrap flex-1 sm:w-[260px]">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+          <input id="searchStores" type="search" class="input-field py-2 text-[13px]" placeholder="Cari nama, alamat, atau ID toko">
+        </div>
+        <button id="refreshButton" type="button" class="btn px-4 py-2 text-[12px]" style="background:#eef2f0;color:var(--tp)">Muat Ulang</button>
+      </div>
+    </div>
+    <div id="storeGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+      <div class="text-center py-6 text-[13px]" style="color:var(--ts)">Memuat daftar toko...</div>
+    </div>
+  </section>
+
+  <section id="storeSettings" class="card p-5 sm:p-6" hidden>
+    <h2 class="text-[17px] font-semibold mb-1">Pengaturan Toko Terpilih</h2>
+    <p class="text-[12px] mb-4" style="color:var(--ts)">Perubahan menu mengatur tampilan navigasi toko.</p>
+    <form id="editStoreForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+      <div>
+        <label class="block text-[12px] font-medium mb-1">Nama Toko</label>
+        <input id="storeName" maxlength="120" required class="input-field pl-4">
+      </div>
+      <div>
+        <label class="block text-[12px] font-medium mb-1">Alamat</label>
+        <input id="storeAddress" maxlength="250" class="input-field pl-4">
+      </div>
+      <div class="sm:col-span-2">
+        <button type="submit" class="btn px-5 py-2.5 text-[13px]" style="background:var(--dg);color:#fff">Simpan Perubahan Toko</button>
+      </div>
+    </form>
+
+    <h3 class="text-[14px] font-semibold mb-2">Menu yang Ditampilkan</h3>
+    <div id="permissionsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4"></div>
+    <button id="savePermissionsButton" type="button" class="btn px-5 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Pengaturan Menu</button>
+  </section>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+const { createSupabaseClient, mountWorkspaceShell, logoutSupabase, applyShellToDom, escapeHtml } = window.NewboardApp;
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({ activeKey: 'superadmin', pageBadge: 'Superadmin', pageSubtitle: 'Manajemen toko & hak akses menu', onLogout: doLogout });
+
+const menuItems = [
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'agen', label: 'Master Agen & Supplier' },
+  { id: 'barang', label: 'Master Barang' },
+  { id: 'harga_agen', label: 'Setting Harga Khusus', aliases: ['harga agen'] },
+  { id: 'stok_masuk', label: 'Stok Masuk', aliases: ['stok masuk'] },
+  { id: 'stok_keluar', label: 'Stok Keluar Bahan', aliases: ['stok keluar'] },
+  { id: 'stok_opname', label: 'Stok Opname', aliases: ['stok opname'] },
+  { id: 'pos_kasir', label: 'POS Kasir', aliases: ['pos kasir'] },
+  { id: 'pesanan_pending', label: 'Pesanan Pending', aliases: ['pesanan pending'] },
+  { id: 'laporan', label: 'Pusat Laporan' },
+  { id: 'buku_kas', label: 'Buku Kas', aliases: ['buku kas'] },
+  { id: 'payroll', label: 'Payroll & Produksi' },
+  { id: 'kontrol_bon_supplier', label: 'Kontrol Bon Supplier', aliases: ['kontrol bon supplier'] },
+  { id: 'bayar_bon', label: 'Bayar Bon', aliases: ['bayar bon'] },
+  { id: 'pengaturan', label: 'Pengaturan Toko' }
+];
+let stores = [], selectedStore = null, storePermissions = [];
+
+function showMessage(text, type) {
+  const el = document.getElementById('message');
+  el.textContent = text;
+  el.classList.remove('hidden');
+  el.style.background = type === 'error' ? '#fdf0ea' : 'var(--soft)';
+  el.style.color = type === 'error' ? '#9a3b1b' : 'var(--dg)';
+}
+function clearMessage() { document.getElementById('message').classList.add('hidden'); }
+function isSuperadmin(profile) { return (profile.role || '').toLowerCase() === 'superadmin'; }
+
+async function verifyAccess() {
+  const { data: sessionData, error: sessionError } = await _supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!sessionData.session) { window.location.replace('index.html'); return false; }
+  const { data: profile, error: profileError } = await _supabase.from('profiles').select('role, nama_lengkap').eq('id', sessionData.session.user.id).single();
+  if (profileError) throw profileError;
+  if (!isSuperadmin(profile)) { window.location.replace('dashboard.html'); return false; }
+  applyShellToDom({ storeName: 'Panel Superadmin', storeAddr: 'Kontrol Multi-Toko', userName: profile.nama_lengkap || 'Superadmin', userRole: 'Superadmin' }, doLogout);
+  return true;
+}
+
+function renderStores() {
+  const container = document.getElementById('storeGrid');
+  const query = document.getElementById('searchStores').value.trim().toLowerCase();
+  const filtered = stores.filter((s) => [s.nama_toko, s.alamat, s.id].some((v) => String(v || '').toLowerCase().includes(query)));
+  container.replaceChildren();
+  if (!filtered.length) {
+    container.innerHTML = `<div class="col-span-full text-center py-6 text-[13px]" style="color:var(--ts)">${stores.length ? 'Toko tidak ditemukan.' : 'Belum ada toko.'}</div>`;
+    return;
+  }
+  filtered.forEach((store) => {
+    const isSel = selectedStore?.id === store.id;
+    const card = document.createElement('article');
+    card.className = `rounded-2xl p-4 border ${isSel ? 'border-2 border-[#0D2B24] bg-[#f4fbf7]' : 'border-[#e6ede9] bg-[#f9fbfa]'}`;
+    card.innerHTML = `
+      <div class="flex justify-between items-start gap-2 mb-2">
+        <h3 class="text-[15px] font-semibold break-words" style="color:var(--dg)">${escapeHtml(store.nama_toko || 'Toko tanpa nama')}</h3>
+        <span class="badge-pill ${store.is_active ? 'badge-mint' : 'badge-danger'}">${store.is_active ? 'Aktif' : 'Diarsipkan'}</span>
+      </div>
+      <p class="text-[11px] mb-3 break-words" style="color:var(--ts)">${escapeHtml(store.alamat || 'Alamat belum diisi')} · ID: ${escapeHtml(store.id)}</p>
+      <div class="flex gap-2">
+        <button type="button" class="btn flex-1 py-2 text-[12px] sel-btn" style="background:#eef2f0;color:var(--tp)">Kelola Toko</button>
+        <button type="button" class="btn py-2 px-3.5 text-[12px] tog-btn" style="background:${store.is_active ? '#fdf0ea' : 'var(--dg)'};color:${store.is_active ? '#9a3b1b' : '#fff'}">${store.is_active ? 'Arsipkan' : 'Aktifkan'}</button>
+      </div>
+    `;
+    card.querySelector('.sel-btn').addEventListener('click', () => selectStore(store.id));
+    card.querySelector('.tog-btn').addEventListener('click', () => toggleStore(store).catch((e) => showMessage(`Gagal: ${e.message}`, 'error')));
+    container.appendChild(card);
+  });
+}
+
+async function loadStores() {
+  clearMessage();
+  const { data, error } = await _supabase.from('toko').select('id, nama_toko, alamat, is_active').order('nama_toko');
+  if (error) throw error;
+  stores = data || [];
+  if (selectedStore) selectedStore = stores.find((s) => s.id === selectedStore.id) || null;
+  if (selectedStore) renderSelectedStore();
+  renderStores();
+}
+
+async function selectStore(storeId) {
+  clearMessage();
+  selectedStore = stores.find((s) => s.id === storeId) || null;
+  if (!selectedStore) return;
+  const { data, error } = await _supabase.from('store_page_permissions').select('page_id, is_active').eq('store_id', storeId);
+  if (error) { showMessage(`Gagal memuat menu: ${error.message}`, 'error'); return; }
+  storePermissions = data || [];
+  renderSelectedStore();
+  renderStores();
+}
+
+function renderSelectedStore() {
+  document.getElementById('storeSettings').hidden = !selectedStore;
+  if (!selectedStore) return;
+  document.getElementById('storeName').value = selectedStore.nama_toko || '';
+  document.getElementById('storeAddress').value = selectedStore.alamat || '';
+  const saved = new Map(storePermissions.map((row) => [String(row.page_id).toLowerCase(), row.is_active]));
+  const container = document.getElementById('permissionsGrid');
+  container.replaceChildren();
+  menuItems.forEach((item, index) => {
+    const ids = [item.id, ...(item.aliases || [])].map((id) => id.toLowerCase());
+    const values = ids.filter((id) => saved.has(id)).map((id) => saved.get(id));
+    const label = document.createElement('label');
+    label.className = 'flex items-center gap-2.5 p-3 rounded-xl border border-[#e6ede9] bg-[#f9fbfa] text-[13px] font-medium cursor-pointer';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = values.length === 0 || !values.includes(false);
+    checkbox.dataset.pageId = item.id;
+    checkbox.className = 'w-4 h-4 accent-[#0D2B24]';
+    label.append(checkbox, document.createTextNode(item.label));
+    container.appendChild(label);
+  });
+}
+
+async function toggleStore(store) {
+  const nextActive = !store.is_active;
+  const action = nextActive ? 'mengaktifkan' : 'mengarsipkan';
+  if (!window.confirm(`Yakin ingin ${action} toko "${store.nama_toko}"?`)) return;
+  const { error } = await _supabase.from('toko').update({ is_active: nextActive }).eq('id', store.id);
+  if (error) { showMessage(`Gagal ${action}: ${error.message}`, 'error'); return; }
+  showMessage(`Toko ${nextActive ? 'diaktifkan' : 'diarsipkan'}.`, 'success');
+  await loadStores();
+}
+
+async function saveStore(event) {
+  event.preventDefault();
+  if (!selectedStore) return;
+  const name = document.getElementById('storeName').value.trim();
+  const address = document.getElementById('storeAddress').value.trim();
+  if (!name) return showMessage('Nama toko wajib diisi.', 'error');
+  const { error } = await _supabase.from('toko').update({ nama_toko: name, alamat: address || null }).eq('id', selectedStore.id);
+  if (error) return showMessage(`Gagal menyimpan: ${error.message}`, 'error');
+  showMessage('Perubahan toko berhasil disimpan.', 'success');
+  await loadStores();
+}
+
+async function saveMenuPermissions() {
+  if (!selectedStore) return;
+  const button = document.getElementById('savePermissionsButton');
+  button.disabled = true;
+  try {
+    for (const checkbox of document.querySelectorAll('#permissionsGrid input[type=checkbox]')) {
+      const menu = menuItems.find((i) => i.id === checkbox.dataset.pageId);
+      const ids = [menu.id, ...(menu.aliases || [])].map((id) => id.toLowerCase());
+      const existingIds = [...new Set(storePermissions.map((r) => String(r.page_id).toLowerCase()).filter((id) => ids.includes(id)))];
+      if (existingIds.length) {
+        const { error } = await _supabase.from('store_page_permissions').update({ is_active: checkbox.checked }).eq('store_id', selectedStore.id).in('page_id', existingIds);
+        if (error) throw error;
+      } else {
+        const { error } = await _supabase.from('store_page_permissions').insert({ store_id: selectedStore.id, page_id: menu.id, is_active: checkbox.checked });
+        if (error) throw error;
+      }
+    }
+    showMessage('Pengaturan menu berhasil disimpan.', 'success');
+    await selectStore(selectedStore.id);
+  } catch (e) {
+    showMessage(`Gagal menyimpan menu: ${e.message}`, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById('editStoreForm').addEventListener('submit', (e) => saveStore(e).catch((err) => showMessage(err.message, 'error')));
+document.getElementById('savePermissionsButton').addEventListener('click', saveMenuPermissions);
+document.getElementById('searchStores').addEventListener('input', renderStores);
+document.getElementById('refreshButton').addEventListener('click', () => loadStores().catch((e) => showMessage(e.message, 'error')));
+
+(async () => {
+  try { if (await verifyAccess()) await loadStores(); }
+  catch (e) { showMessage(`Panel gagal dimuat: ${e.message}`, 'error'); }
+})();
+</script>
+</body>
+</html>

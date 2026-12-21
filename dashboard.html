@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — POS Kasir &amp; Back Office</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .vivid-card {
+    position: relative;
+    overflow: hidden;
+    border-width: 1.5px;
+    border-style: solid;
+    transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .vivid-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px -10px var(--card-shadow, rgba(13, 43, 36, 0.2));
+    border-color: var(--card-border-hover, var(--dg));
+  }
+  .vivid-card::after {
+    content: "";
+    position: absolute;
+    right: -22px;
+    bottom: -22px;
+    width: 96px;
+    height: 96px;
+    border-radius: 999px;
+    background: var(--card-glow, rgba(16, 185, 129, 0.1));
+    pointer-events: none;
+    transition: transform 0.3s ease;
+  }
+  .vivid-card:hover::after {
+    transform: scale(1.25);
+  }
+  .icon-3d {
+    position: relative;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    border-radius: 15px;
+    box-shadow: 0 8px 18px -5px var(--icon-shadow, rgba(13,43,36,0.35)), inset 0 1.5px 0 rgba(255,255,255,0.45);
+    transition: transform 0.25s cubic-bezier(.22,1,.36,1);
+    flex-shrink: 0;
+  }
+  .vivid-card:hover .icon-3d,
+  .group:hover .icon-3d {
+    transform: translateY(-2px) scale(1.07);
+  }
+  .cal-cell {
+    position: relative;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    border: 1.5px solid transparent;
+    color: var(--tp);
+  }
+  .cal-cell:hover {
+    background: var(--soft);
+    color: var(--dg);
+  }
+  .cal-cell.other-month {
+    opacity: 0.35;
+  }
+  .cal-cell.is-sunday:not(.on) {
+    color: #be123c;
+  }
+  .cal-cell.is-today:not(.on) {
+    border-color: #10b981;
+    background: #ecfdf5;
+    color: #065f46;
+  }
+  .cal-cell.on {
+    background: linear-gradient(135deg, #0D2B24, #145345);
+    color: #fff;
+    box-shadow: 0 6px 14px -4px rgba(13, 43, 36, 0.45);
+  }
+  .cal-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    margin-top: 2px;
+    background: #10b981;
+  }
+  .cal-cell.on .cal-dot {
+    background: var(--orange);
+  }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+
+<!-- TOP WORKSPACE BAR -->
+<header id="app-topbar" class="layout-single mb-[18px]">
+  <div class="card-static px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="store-logo-box" class="w-9 h-9 rounded-xl grid place-items-center overflow-hidden flex-shrink-0" style="background:var(--soft);color:var(--dg)">
+        <i data-lucide="store" class="w-4 h-4"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span id="store-name-top" class="text-[14px] font-semibold truncate">Memuat Toko...</span>
+          <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full hidden sm:inline-block" style="background:var(--soft);color:var(--dg)">Dashboard POS</span>
+        </div>
+        <div id="store-addr-top" class="text-[11px] truncate" style="color:var(--ts)">Pusat Kontrol Kasir, Back Office &amp; Laporan</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="net-pill" class="text-[11px] font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5" style="background:var(--soft);color:var(--dg)">
+        <span id="net-dot" class="w-2 h-2 rounded-full" style="background:#10b981"></span>
+        <span id="net-text">Online</span>
+      </span>
+
+      <button type="button" id="open-modules-btn" class="btn text-[12px] px-3.5 py-1.5" style="background:#eef2f0;color:var(--tp)">
+        <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+        <span>Semua Menu</span>
+      </button>
+
+      <a href="pos_kasir.html" class="btn text-[12px] px-4 py-1.5" style="background:var(--dg);color:#fff">
+        <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+        <span>POS Kasir</span>
+      </a>
+
+      <div id="user-pill" class="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full border border-[#e6ede9] bg-[#f9fbfa]">
+        <div class="av w-7 h-7 text-[10px]" style="background:var(--mint)">..</div>
+        <span class="text-[12px] font-medium pr-1">Memuat...</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Kasir &amp; Back Office Terpadu</span>
+        <div class="seg" id="period-seg" style="background:rgba(255,255,255,0.12)">
+          <button type="button" data-period="today" style="color:#d6ebe2">Hari Ini</button>
+          <button type="button" data-period="month" class="on" style="background:var(--mint);color:var(--dg)">Bulan Ini</button>
+          <button type="button" data-period="all" style="color:#d6ebe2">Semua</button>
+        </div>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Kendali penuh <span style="color:var(--orange)">penjualan &amp; laporan</span> toko Anda
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Akses cepat kasir POS, stok masuk, dan seluruh shortcut laporan keuangan tanpa perlu berpindah menu berulang kali.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <a href="pos_kasir.html" class="btn text-[13px] px-5 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          <span>Buka POS Kasir</span>
+        </a>
+        <a href="stok_masuk.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i>
+          <span>Stok Masuk</span>
+        </a>
+        <a href="pesanan_pending.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
+          <span>Pesanan Pending (<span id="hero-pending-count">0</span>)</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2.5">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[200px]">
+        <div class="text-[11px]" style="color:#b8d1c7" id="hero-kpi-label">Omzet Bulan Ini</div>
+        <div class="text-[22px] font-semibold text-white mt-0.5" id="hero-omzet">Rp 0</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)"><span id="hero-nota-count">0</span> transaksi tercatat</div>
+      </div>
+      <a href="laporan.html" class="text-[12px] font-medium hover:underline inline-flex items-center gap-1" style="color:var(--mint)">
+        Buka Pusat Laporan Lengkap <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+  </section>
+
+  <!-- ROW 2: 3 KPI RINGKASAN -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-[18px]">
+    <!-- Card 1: Sales & Metode Bayar -->
+    <div class="card vivid-card p-5 flex flex-col justify-between" style="background:linear-gradient(145deg,#ecfdf5 0%,#ffffff 65%);border-color:#a7f3d0;--card-border-hover:#10b981;--card-shadow:rgba(16,185,129,0.28);--card-glow:rgba(16,185,129,0.12)">
+      <div class="relative z-10">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="icon-3d w-10 h-10" style="background:linear-gradient(135deg,#10b981,#047857);--icon-shadow:rgba(5,150,105,0.45)">
+              <i data-lucide="banknote" class="w-5 h-5" stroke-width="2.2"></i>
+            </div>
+            <h3 class="font-semibold text-[14px]" style="color:#064e3b">Sales &amp; Pembayaran</h3>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background:#d1fae5;color:#065f46" id="kpi-nota-badge">0 nota</span>
+        </div>
+        <div class="text-2xl sm:text-[26px] font-bold tracking-tight mt-1" style="color:#064e3b" id="kpi-sales-total">Rp 0</div>
+        <div class="mt-4 space-y-2.5">
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span style="color:#047857">Cash (Tunai)</span>
+              <span class="font-semibold" style="color:#064e3b" id="kpi-cash-val">Rp 0</span>
+            </div>
+            <div class="bar" style="background:#d1fae5"><i id="kpi-cash-bar" style="width:0%;background:linear-gradient(90deg,#10b981,#059669)"></i></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span style="color:#047857">Transfer (TRF)</span>
+              <span class="font-semibold" style="color:#064e3b" id="kpi-trf-val">Rp 0</span>
+            </div>
+            <div class="bar" style="background:#d1fae5"><i id="kpi-trf-bar" style="width:0%;background:linear-gradient(90deg,#0f766e,#0d2b24)"></i></div>
+          </div>
+        </div>
+      </div>
+      <a href="laporan.html?tab=salesHarian" class="relative z-10 mt-4 text-[12px] font-semibold inline-flex items-center gap-1 hover:underline" style="color:#047857">
+        Laporan Sales Harian <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+
+    <!-- Card 2: Laba Rugi & HPP -->
+    <div class="card vivid-card p-5 flex flex-col justify-between" style="background:linear-gradient(145deg,#eff6ff 0%,#ffffff 65%);border-color:#bfdbfe;--card-border-hover:#3b82f6;--card-shadow:rgba(59,130,246,0.28);--card-glow:rgba(59,130,246,0.12)">
+      <div class="relative z-10">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="icon-3d w-10 h-10" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);--icon-shadow:rgba(37,99,235,0.45)">
+              <i data-lucide="trending-up" class="w-5 h-5" stroke-width="2.2"></i>
+            </div>
+            <h3 class="font-semibold text-[14px]" style="color:#1e3a8a">Estimasi Laba Bersih</h3>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background:#dbeafe;color:#1e40af" id="kpi-margin-badge">0% margin</span>
+        </div>
+        <div class="text-2xl sm:text-[26px] font-bold tracking-tight mt-1" style="color:#1e3a8a" id="kpi-laba-total">Rp 0</div>
+        <div class="mt-4 space-y-2 text-[12px]">
+          <div class="flex justify-between py-1.5 border-b border-[#dbeafe]">
+            <span style="color:#3b82f6">Omzet Sales</span>
+            <span class="font-semibold" style="color:#1e3a8a" id="kpi-omzet-sub">Rp 0</span>
+          </div>
+          <div class="flex justify-between py-1">
+            <span style="color:#3b82f6">HPP (Modal Bal)</span>
+            <span class="font-semibold" style="color:#b45309" id="kpi-hpp-sub">Rp 0</span>
+          </div>
+        </div>
+      </div>
+      <a href="laporan.html?tab=labaRugi" class="relative z-10 mt-4 text-[12px] font-semibold inline-flex items-center gap-1 hover:underline" style="color:#1d4ed8">
+        Audit Laba Rugi &amp; HPP <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+
+    <!-- Card 3: Kontrol Stok & Retur -->
+    <div class="card vivid-card p-5 flex flex-col justify-between" style="background:linear-gradient(145deg,#fff7ed 0%,#ffffff 65%);border-color:#fed7aa;--card-border-hover:#f97316;--card-shadow:rgba(249,115,22,0.28);--card-glow:rgba(249,115,22,0.12)">
+      <div class="relative z-10">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="icon-3d w-10 h-10" style="background:linear-gradient(135deg,#f97316,#c2410c);--icon-shadow:rgba(234,88,12,0.45)">
+              <i data-lucide="boxes" class="w-5 h-5" stroke-width="2.2"></i>
+            </div>
+            <h3 class="font-semibold text-[14px]" style="color:#7c2d12">Kontrol Stok &amp; Retur</h3>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background:#fee2e2;color:#b91c1c" id="kpi-lowstock-badge">0 menipis</span>
+        </div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span class="text-2xl sm:text-[26px] font-bold tracking-tight" style="color:#7c2d12" id="kpi-barang-count">0</span>
+          <span class="text-[12px]" style="color:#9a3412">jenis barang aktif</span>
+        </div>
+        <div class="mt-4 space-y-2 text-[12px]">
+          <div class="flex justify-between py-1.5 border-b border-[#ffedd5]">
+            <span style="color:#c2410c">Retur Kirim (Agen)</span>
+            <span class="font-semibold" style="color:#dc2626" id="kpi-retur-val">Rp 0</span>
+          </div>
+          <div class="flex justify-between py-1">
+            <span style="color:#c2410c">Kontak Agen &amp; Supplier</span>
+            <span class="font-semibold" style="color:#7c2d12" id="kpi-agen-count">0 kontak</span>
+          </div>
+        </div>
+      </div>
+      <a href="laporan.html?tab=returKirimAmbil" class="relative z-10 mt-4 text-[12px] font-semibold inline-flex items-center gap-1 hover:underline" style="color:#c2410c">
+        Cek Kontrol Retur Agen <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+  </div>
+
+  <!-- ROW 3: SHORTCUT PUSAT LAPORAN (7 TAB LAPORAN) -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h2 class="text-[17px] font-semibold">Shortcut Laporan-Laporan</h2>
+        <p class="text-[12px]" style="color:var(--ts)">Klik salah satu kartu untuk langsung membuka tab laporan terkait di Pusat Laporan</p>
+      </div>
+      <a href="laporan.html" class="btn text-[12px] px-4 py-2" style="background:var(--soft);color:var(--dg)">
+        <span>Lihat Semua Laporan</span>
+        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" id="report-shortcuts-grid"></div>
+  </section>
+
+  <!-- ROW 4: SHORTCUT BACK OFFICE & HALAMAN TERKAIT -->
+  <section class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h2 class="text-[17px] font-semibold">Modul Kasir &amp; Back Office</h2>
+        <p class="text-[12px]" style="color:var(--ts)">Navigasi cepat antar modul operasional, master data, inventori, dan keuangan</p>
+      </div>
+      <a href="pengaturan.html" class="text-[12px] font-semibold hover:underline inline-flex items-center gap-1" style="color:var(--dg)">
+        <i data-lucide="settings" class="w-3.5 h-3.5"></i> Pengaturan Toko
+      </a>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3" id="backoffice-shortcuts-grid"></div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+
+  <!-- Kalender Bulanan & Aktivitas Harian -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between gap-2 mb-3.5">
+      <div>
+        <h3 class="font-semibold text-[15px] capitalize" id="cal-title">Desember 2026</h3>
+        <p class="text-[11px]" style="color:var(--ts)">Klik tanggal untuk cek omzet harian</p>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="cal-today" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-full transition hover:brightness-95" style="background:var(--soft);color:var(--dg)">Hari Ini</button>
+        <button id="cal-prev" type="button" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--soft)] transition" aria-label="Bulan sebelumnya"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+        <button id="cal-next" type="button" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--soft)] transition" aria-label="Bulan berikutnya"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+      </div>
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center mb-1.5 text-[10px] font-bold uppercase tracking-wide" style="color:var(--ts)">
+      <div style="color:#be123c">Min</div>
+      <div>Sen</div>
+      <div>Sel</div>
+      <div>Rab</div>
+      <div>Kam</div>
+      <div>Jum</div>
+      <div>Sab</div>
+    </div>
+    <div class="grid grid-cols-7 gap-1 text-center" id="cal"></div>
+    <div class="mt-3.5 rounded-2xl p-3.5 flex items-center justify-between border border-[#d1fae5]" style="background:linear-gradient(145deg,#ecfdf5,#f7faf8)">
+      <div class="min-w-0">
+        <div class="text-[11px] font-medium truncate" style="color:#047857" id="cal-day-label">Sales Tanggal Terpilih</div>
+        <div class="text-[17px] font-bold mt-0.5" style="color:#064e3b" id="cal-day-total">Rp 0</div>
+      </div>
+      <a href="laporan.html?tab=salesHarian" class="btn text-[11px] px-3.5 py-1.5 flex-shrink-0" style="background:var(--dg);color:#fff" id="cal-day-nota">0 Nota</a>
+    </div>
+  </div>
+
+  <!-- Peringatan Stok Menipis -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-semibold">Peringatan Stok Menipis</h3>
+      <a href="barang.html" class="text-[12px] font-medium hover:underline" style="color:var(--dg)">Master Barang</a>
+    </div>
+    <div id="low-stock-list" class="space-y-2 scroll pr-1" style="max-height:210px">
+      <div class="text-[12px]" style="color:var(--ts)">Memuat data stok...</div>
+    </div>
+    <div class="mt-3 pt-3 border-t border-[#eef2f0] flex justify-between items-center">
+      <a href="stok_masuk.html" class="text-[12px] font-semibold hover:underline" style="color:var(--dg)">+ Input Stok Masuk</a>
+      <a href="laporan.html?tab=kartuStok" class="text-[12px] font-medium hover:underline" style="color:var(--ts)">Kartu Stok →</a>
+    </div>
+  </div>
+
+  <!-- Transaksi POS Terbaru -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-semibold">Transaksi Terbaru</h3>
+      <a href="laporan.html?tab=salesHarian" class="text-[12px] font-medium hover:underline" style="color:var(--dg)">Semua</a>
+    </div>
+    <div class="flex gap-5 mb-3 border-b border-[#eef2f0]" id="tx-tabs">
+      <span class="tab on" data-txfilter="all">Semua</span>
+      <span class="tab" data-txfilter="cash">Cash</span>
+      <span class="tab" data-txfilter="trf">Transfer</span>
+    </div>
+    <div class="space-y-1" id="recent-tx-list">
+      <div class="text-[12px]" style="color:var(--ts)">Memuat transaksi...</div>
+    </div>
+  </div>
+
+</aside>
+</div>
+
+<!-- MODAL SEMUA MENU -->
+<div id="modules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modules-modal-title">
+  <div class="card-static w-full max-w-2xl p-6 max-h-[88vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 id="modules-modal-title" class="text-[18px] font-semibold">Semua Halaman POS &amp; Back Office</h3>
+        <p class="text-[12px]" style="color:var(--ts)">Pilih modul untuk langsung berpindah halaman</p>
+      </div>
+      <button type="button" id="close-modules-modal" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="all-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  NAV_MODULES,
+  REPORT_SHORTCUTS,
+  createSupabaseClient,
+  requireAuthContext,
+  logoutSupabase,
+  renderSidebar,
+  hydrateShellFromCache,
+  applyShellToDom,
+  getPageCache,
+  setPageCache,
+  formatRp,
+  getInitials,
+  escapeHtml
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+renderSidebar('dashboard', doLogout);
+hydrateShellFromCache(doLogout);
+
+// Network badge
+function updateNetBadge() {
+  const pill = document.getElementById('net-pill');
+  const dot = document.getElementById('net-dot');
+  const txt = document.getElementById('net-text');
+  if (navigator.onLine) {
+    pill.style.background = 'var(--soft)';
+    pill.style.color = 'var(--dg)';
+    dot.style.background = '#10b981';
+    txt.textContent = 'Online';
+  } else {
+    pill.style.background = '#fdf0ea';
+    pill.style.color = '#9a3b1b';
+    dot.style.background = '#ef4444';
+    txt.textContent = 'Offline';
+  }
+}
+window.addEventListener('load', updateNetBadge);
+window.addEventListener('online', updateNetBadge);
+window.addEventListener('offline', updateNetBadge);
+
+// Global state loaded from Supabase
+let state = {
+  period: 'month',
+  txFilter: 'all',
+  toko: null,
+  profile: null,
+  kirimHeader: [],
+  kirimDetail: [],
+  pbHeader: [],
+  pbDetail: [],
+  barang: [],
+  agen: [],
+  driver: [],
+  stokKeluarBahan: [],
+  pending: []
+};
+
+function toLocalDateStr(raw) {
+  if (!raw) return '';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw).slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getTodayStr() {
+  return toLocalDateStr(new Date());
+}
+
+function getMonthPrefix() {
+  return getTodayStr().slice(0, 7);
+}
+
+function filterByPeriod(items, dateField) {
+  if (state.period === 'all') return items;
+  const today = getTodayStr();
+  const monthPrefix = getMonthPrefix();
+  return items.filter((item) => {
+    const str = toLocalDateStr(item[dateField] || item.created_at);
+    if (!str) return false;
+    if (state.period === 'today') return str === today;
+    return str.startsWith(monthPrefix);
+  });
+}
+
+function getKonversi(barang) {
+  const jenis = (barang?.satuan_jenis || 'pcs').toLowerCase();
+  const isiPack = Number(barang?.isi_pack) || 1;
+  const isiPcs = Number(barang?.isi_pcs) || 1;
+  if (jenis === 'kg') return { jenis: 'kg', packPerBal: 1, pcsPerPack: 1 };
+  if (jenis === 'lembar') return { jenis: 'lembar', packPerBal: 1, pcsPerPack: isiPcs || 1 };
+  return { jenis: 'pcs', packPerBal: isiPack || 1, pcsPerPack: isiPcs || 1 };
+}
+
+function qtyKePcs(qty, satuan, barang) {
+  const jml = Number(qty) || 0;
+  if (!barang) return jml;
+  const k = getKonversi(barang);
+  const u = (satuan || '').toLowerCase();
+  if (k.jenis === 'kg') return jml;
+  if (u.includes('bal')) return jml * k.packPerBal * k.pcsPerPack;
+  if (u.includes('pack')) return jml * k.pcsPerPack;
+  return jml;
+}
+
+function qtyKeBal(qty, satuan, barang) {
+  const jml = Number(qty) || 0;
+  if (!barang) return jml;
+  const k = getKonversi(barang);
+  const totalPerBal = k.packPerBal * k.pcsPerPack;
+  const u = (satuan || '').toLowerCase();
+  if (u.includes('bal')) return jml;
+  if (u.includes('pack')) return jml / k.packPerBal;
+  return totalPerBal > 0 ? jml / totalPerBal : 0;
+}
+
+function computeDashboardMetrics() {
+  const filteredKirim = filterByPeriod(state.kirimHeader, 'tanggal');
+  const filteredPb = filterByPeriod(state.pbHeader, 'tanggal');
+  const filteredDriver = filterByPeriod(state.driver, 'created_at');
+  const filteredBahan = filterByPeriod(state.stokKeluarBahan, 'tanggal');
+
+  let totalCash = 0;
+  let totalTrf = 0;
+  let totalOmzet = 0;
+  filteredKirim.forEach((k) => {
+    totalCash += Number(k.bayar_cash || 0);
+    totalTrf += Number(k.bayar_transfer || 0);
+    totalOmzet += Number(k.total_kirim || 0);
+  });
+
+  const kirimIds = new Set(filteredKirim.map((k) => String(k.id)));
+  const kirimNotas = new Set(filteredKirim.map((k) => String(k.no_nota)));
+
+  let totalHpp = 0;
+  let totalReturKirim = 0;
+  let returCount = 0;
+
+  state.kirimDetail.forEach((d) => {
+    const pId = String(d.pengiriman_id || d.transaksi_pengiriman_id || d.id_pengiriman || '');
+    const nNota = String(d.no_nota || '');
+    if (!kirimIds.has(pId) && !kirimNotas.has(nNota)) return;
+
+    const isRetur = String(d.tipe || '').toLowerCase() === 'retur';
+    const sub = Number(d.subtotal || (Number(d.qty || 0) * Number(d.harga_satuan || 0)) || 0);
+    if (isRetur) {
+      totalReturKirim += sub;
+      returCount += 1;
+      return;
+    }
+
+    const bId = d.barang_id || d.id_barang || d.barangId;
+    const bNama = (d.nama_barang || d.namabarang || '').trim().toLowerCase();
+    const matched = state.barang.find(
+      (b) =>
+        (bId && (String(b.id) === String(bId) || String(b.id_barang) === String(bId))) ||
+        (bNama && (b.nama_barang || '').trim().toLowerCase() === bNama)
+    );
+    const hargaBeliBal = matched ? Number(matched.harga_beli_dasar || 0) : Number(d.harga_beli_dasar || 0);
+    const qtyPcs = qtyKePcs(Number(d.qty || d.jumlah || 0), d.satuan || matched?.satuan_jenis || 'pcs', matched);
+    const qtyBal = qtyKeBal(qtyPcs, 'pcs', matched);
+    totalHpp += hargaBeliBal * qtyBal;
+  });
+
+  const labaBersih = totalOmzet - totalHpp;
+  const marginPct = totalOmzet > 0 ? Math.round((labaBersih / totalOmzet) * 100) : 0;
+
+  const totalPembelian = filteredPb.reduce((s, p) => s + Number(p.total_rupiah || 0), 0);
+  const totalBiayaDriver = filteredDriver.reduce(
+    (s, r) => s + Number(r.uang_jalan || 0) + Number(r.uang_bbm || 0) + Number(r.uang_bongkar || 0) + Number(r.lain_lain || 0),
+    0
+  );
+  const totalQtyBahan = filteredBahan.reduce((s, b) => s + Number(b.qty || b.jumlah || 0), 0);
+
+  const batasDefault = Number(state.toko?.peringatan_stok || 5);
+  const lowStockItems = state.barang.filter((b) => {
+    const stok = Number(b.stok_sekarang || 0);
+    const min = Number(b.stok_minimal || batasDefault);
+    return stok <= min;
+  });
+
+  const totalStokBal = state.barang.reduce((s, b) => s + qtyKeBal(Number(b.stok_sekarang || 0), 'pcs', b), 0);
+
+  return {
+    filteredKirim,
+    filteredPb,
+    filteredDriver,
+    filteredBahan,
+    totalCash,
+    totalTrf,
+    totalOmzet,
+    totalHpp,
+    labaBersih,
+    marginPct,
+    totalReturKirim,
+    returCount,
+    totalPembelian,
+    totalBiayaDriver,
+    totalQtyBahan,
+    lowStockItems,
+    totalStokBal
+  };
+}
+
+function renderDashboardUI() {
+  const m = computeDashboardMetrics();
+
+  const periodLabel =
+    state.period === 'today' ? 'Omzet Hari Ini' : state.period === 'month' ? 'Omzet Bulan Ini' : 'Total Semua Omzet';
+  document.getElementById('hero-kpi-label').textContent = periodLabel;
+  document.getElementById('hero-omzet').textContent = formatRp(m.totalOmzet);
+  document.getElementById('hero-nota-count').textContent = m.filteredKirim.length;
+  document.getElementById('hero-pending-count').textContent = state.pending.length;
+
+  // Card 1
+  document.getElementById('kpi-nota-badge').textContent = `${m.filteredKirim.length} nota`;
+  document.getElementById('kpi-sales-total').textContent = formatRp(m.totalCash + m.totalTrf);
+  document.getElementById('kpi-cash-val').textContent = formatRp(m.totalCash);
+  document.getElementById('kpi-trf-val').textContent = formatRp(m.totalTrf);
+  const bayarSum = m.totalCash + m.totalTrf;
+  document.getElementById('kpi-cash-bar').style.width = `${bayarSum ? Math.round((m.totalCash / bayarSum) * 100) : 0}%`;
+  document.getElementById('kpi-trf-bar').style.width = `${bayarSum ? Math.round((m.totalTrf / bayarSum) * 100) : 0}%`;
+
+  // Card 2
+  document.getElementById('kpi-laba-total').textContent = formatRp(m.labaBersih);
+  document.getElementById('kpi-margin-badge').textContent = `${m.marginPct}% margin`;
+  document.getElementById('kpi-omzet-sub').textContent = formatRp(m.totalOmzet);
+  document.getElementById('kpi-hpp-sub').textContent = formatRp(m.totalHpp);
+
+  // Card 3
+  document.getElementById('kpi-barang-count').textContent = state.barang.length;
+  document.getElementById('kpi-lowstock-badge').textContent = `${m.lowStockItems.length} menipis`;
+  document.getElementById('kpi-retur-val').textContent = formatRp(m.totalReturKirim);
+  document.getElementById('kpi-agen-count').textContent = `${state.agen.length} kontak`;
+
+  // Palette warna & icon hidup untuk setiap shortcut laporan & modul back office
+  const REPORT_PALETTES = {
+    salesHarian:     { bg: 'linear-gradient(145deg,#ecfdf5,#ffffff)', border: '#a7f3d0', hover: '#10b981', shadow: 'rgba(16,185,129,0.28)', glow: 'rgba(16,185,129,0.12)', iconBg: 'linear-gradient(135deg,#10b981,#047857)', iconShadow: 'rgba(5,150,105,0.45)', pillBg: '#d1fae5', pillText: '#065f46', titleColor: '#064e3b', valueColor: '#047857' },
+    labaRugi:        { bg: 'linear-gradient(145deg,#eff6ff,#ffffff)', border: '#bfdbfe', hover: '#3b82f6', shadow: 'rgba(59,130,246,0.28)', glow: 'rgba(59,130,246,0.12)', iconBg: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', iconShadow: 'rgba(37,99,235,0.45)', pillBg: '#dbeafe', pillText: '#1e40af', titleColor: '#1e3a8a', valueColor: '#1d4ed8' },
+    returKirimAmbil: { bg: 'linear-gradient(145deg,#fff1f2,#ffffff)', border: '#fecdd3', hover: '#f43f5e', shadow: 'rgba(244,63,94,0.28)',  glow: 'rgba(244,63,94,0.12)',  iconBg: 'linear-gradient(135deg,#f43f5e,#be123c)', iconShadow: 'rgba(225,29,72,0.45)',  pillBg: '#ffe4e6', pillText: '#9f1239', titleColor: '#881337', valueColor: '#be123c' },
+    penerimaan:      { bg: 'linear-gradient(145deg,#f5f3ff,#ffffff)', border: '#ddd6fe', hover: '#8b5cf6', shadow: 'rgba(139,92,246,0.28)', glow: 'rgba(139,92,246,0.12)', iconBg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', iconShadow: 'rgba(124,58,237,0.45)', pillBg: '#ede9fe', pillText: '#5b21b6', titleColor: '#4c1d95', valueColor: '#6d28d9' },
+    kartuStok:       { bg: 'linear-gradient(145deg,#f0fdfa,#ffffff)', border: '#99f6e4', hover: '#14b8a6', shadow: 'rgba(20,184,166,0.28)', glow: 'rgba(20,184,166,0.12)', iconBg: 'linear-gradient(135deg,#14b8a6,#0f766e)', iconShadow: 'rgba(13,148,136,0.45)', pillBg: '#ccfbf1', pillText: '#115e59', titleColor: '#134e4a', valueColor: '#0f766e' },
+    laporanDriver:   { bg: 'linear-gradient(145deg,#fffbeb,#ffffff)', border: '#fde68a', hover: '#f59e0b', shadow: 'rgba(245,158,11,0.28)', glow: 'rgba(245,158,11,0.12)', iconBg: 'linear-gradient(135deg,#f59e0b,#b45309)', iconShadow: 'rgba(217,119,6,0.45)',  pillBg: '#fef3c7', pillText: '#92400e', titleColor: '#78350f', valueColor: '#b45309' },
+    bahanBaku:       { bg: 'linear-gradient(145deg,#f0f9ff,#ffffff)', border: '#bae6fd', hover: '#0ea5e9', shadow: 'rgba(14,165,233,0.28)', glow: 'rgba(14,165,233,0.12)', iconBg: 'linear-gradient(135deg,#0ea5e9,#0369a1)', iconShadow: 'rgba(2,132,199,0.45)',  pillBg: '#e0f2fe', pillText: '#075985', titleColor: '#0c4a6e', valueColor: '#0369a1' }
+  };
+
+  const MODULE_PALETTES = {
+    pos_kasir:            { bg: 'linear-gradient(145deg,#ecfdf5,#ffffff)', border: '#a7f3d0', hover: '#10b981', shadow: 'rgba(16,185,129,0.24)', glow: 'rgba(16,185,129,0.10)', iconBg: 'linear-gradient(135deg,#10b981,#047857)', iconShadow: 'rgba(5,150,105,0.4)',  title: '#064e3b' },
+    pesanan_pending:      { bg: 'linear-gradient(145deg,#fffbeb,#ffffff)', border: '#fde68a', hover: '#f59e0b', shadow: 'rgba(245,158,11,0.24)', glow: 'rgba(245,158,11,0.10)', iconBg: 'linear-gradient(135deg,#f59e0b,#d97706)', iconShadow: 'rgba(217,119,6,0.4)',  title: '#78350f' },
+    agen:                 { bg: 'linear-gradient(145deg,#eff6ff,#ffffff)', border: '#bfdbfe', hover: '#3b82f6', shadow: 'rgba(59,130,246,0.24)', glow: 'rgba(59,130,246,0.10)', iconBg: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', iconShadow: 'rgba(37,99,235,0.4)',  title: '#1e3a8a' },
+    barang:               { bg: 'linear-gradient(145deg,#f5f3ff,#ffffff)', border: '#ddd6fe', hover: '#8b5cf6', shadow: 'rgba(139,92,246,0.24)', glow: 'rgba(139,92,246,0.10)', iconBg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', iconShadow: 'rgba(124,58,237,0.4)', title: '#4c1d95' },
+    harga_agen:           { bg: 'linear-gradient(145deg,#fdf2f8,#ffffff)', border: '#fbcfe8', hover: '#ec4899', shadow: 'rgba(236,72,153,0.24)', glow: 'rgba(236,72,153,0.10)', iconBg: 'linear-gradient(135deg,#ec4899,#be185d)', iconShadow: 'rgba(219,39,119,0.4)', title: '#831843' },
+    stok_masuk:           { bg: 'linear-gradient(145deg,#f0fdfa,#ffffff)', border: '#99f6e4', hover: '#14b8a6', shadow: 'rgba(20,184,166,0.24)', glow: 'rgba(20,184,166,0.10)', iconBg: 'linear-gradient(135deg,#14b8a6,#0f766e)', iconShadow: 'rgba(13,148,136,0.4)', title: '#134e4a' },
+    stok_keluar_karyawan: { bg: 'linear-gradient(145deg,#fff7ed,#ffffff)', border: '#fed7aa', hover: '#f97316', shadow: 'rgba(249,115,22,0.24)', glow: 'rgba(249,115,22,0.10)', iconBg: 'linear-gradient(135deg,#f97316,#c2410c)', iconShadow: 'rgba(234,88,12,0.4)',  title: '#7c2d12' },
+    stok_opname:          { bg: 'linear-gradient(145deg,#f0f9ff,#ffffff)', border: '#bae6fd', hover: '#0ea5e9', shadow: 'rgba(14,165,233,0.24)', glow: 'rgba(14,165,233,0.10)', iconBg: 'linear-gradient(135deg,#0ea5e9,#0369a1)', iconShadow: 'rgba(2,132,199,0.4)',  title: '#0c4a6e' },
+    buku_kas:             { bg: 'linear-gradient(145deg,#ecfccb,#ffffff)', border: '#d9f99d', hover: '#65a30d', shadow: 'rgba(101,163,13,0.24)', glow: 'rgba(101,163,13,0.10)', iconBg: 'linear-gradient(135deg,#84cc16,#4d7c0f)', iconShadow: 'rgba(101,163,13,0.4)', title: '#365314' },
+    payroll:              { bg: 'linear-gradient(145deg,#eef2ff,#ffffff)', border: '#c7d2fe', hover: '#6366f1', shadow: 'rgba(99,102,241,0.24)', glow: 'rgba(99,102,241,0.10)', iconBg: 'linear-gradient(135deg,#6366f1,#4338ca)', iconShadow: 'rgba(79,70,229,0.4)',  title: '#312e81' },
+    kontrol_bon_supplier: { bg: 'linear-gradient(145deg,#fff1f2,#ffffff)', border: '#fecdd3', hover: '#f43f5e', shadow: 'rgba(244,63,94,0.24)',  glow: 'rgba(244,63,94,0.10)',  iconBg: 'linear-gradient(135deg,#f43f5e,#be123c)', iconShadow: 'rgba(225,29,72,0.4)',  title: '#881337' },
+    bayar_bon:            { bg: 'linear-gradient(145deg,#faf5ff,#ffffff)', border: '#e9d5ff', hover: '#a855f7', shadow: 'rgba(168,85,247,0.24)', glow: 'rgba(168,85,247,0.10)', iconBg: 'linear-gradient(135deg,#a855f7,#7e22ce)', iconShadow: 'rgba(147,51,234,0.4)', title: '#581c87' },
+    pengaturan:           { bg: 'linear-gradient(145deg,#f8fafc,#ffffff)', border: '#cbd5e1', hover: '#475569', shadow: 'rgba(71,85,105,0.22)',  glow: 'rgba(71,85,105,0.08)',  iconBg: 'linear-gradient(135deg,#64748b,#334155)', iconShadow: 'rgba(51,65,85,0.38)',  title: '#1e293b' },
+    dashboard_karyawan:   { bg: 'linear-gradient(145deg,#e6f7f2,#ffffff)', border: '#99f6e4', hover: '#0d9488', shadow: 'rgba(13,148,136,0.24)', glow: 'rgba(13,148,136,0.10)', iconBg: 'linear-gradient(135deg,#0d9488,#0D2B24)', iconShadow: 'rgba(13,43,36,0.4)',   title: '#0D2B24' },
+    dashboard:            { bg: 'linear-gradient(145deg,#ecfdf5,#ffffff)', border: '#a7f3d0', hover: '#10b981', shadow: 'rgba(16,185,129,0.24)', glow: 'rgba(16,185,129,0.10)', iconBg: 'linear-gradient(135deg,#0D2B24,#145345)', iconShadow: 'rgba(13,43,36,0.4)',   title: '#0D2B24' },
+    laporan:              { bg: 'linear-gradient(145deg,#eff6ff,#ffffff)', border: '#bfdbfe', hover: '#3b82f6', shadow: 'rgba(59,130,246,0.24)', glow: 'rgba(59,130,246,0.10)', iconBg: 'linear-gradient(135deg,#2563eb,#1e40af)', iconShadow: 'rgba(37,99,235,0.4)',  title: '#1e3a8a' }
+  };
+
+  window.__MODULE_PALETTES = MODULE_PALETTES;
+
+  // 7 Report Shortcuts
+  const reportMetricMap = {
+    salesHarian: { value: formatRp(m.totalCash + m.totalTrf), pill: `${m.filteredKirim.length} nota` },
+    labaRugi: { value: formatRp(m.labaBersih), pill: `Margin ${m.marginPct}%` },
+    returKirimAmbil: { value: formatRp(m.totalReturKirim), pill: `${m.returCount} item retur` },
+    penerimaan: { value: formatRp(m.totalPembelian), pill: `${m.filteredPb.length} nota PB` },
+    kartuStok: { value: `${Math.round(m.totalStokBal).toLocaleString('id-ID')} Bal`, pill: `${m.lowStockItems.length} menipis` },
+    laporanDriver: { value: formatRp(m.totalBiayaDriver), pill: `${m.filteredDriver.length} setoran` },
+    bahanBaku: { value: `${m.totalQtyBahan.toLocaleString('id-ID')} Unit`, pill: `${m.filteredBahan.length} catatan` }
+  };
+
+  document.getElementById('report-shortcuts-grid').innerHTML = REPORT_SHORTCUTS.map((r) => {
+    const stat = reportMetricMap[r.tab] || { value: '-', pill: 'Laporan' };
+    const p = REPORT_PALETTES[r.tab] || REPORT_PALETTES.salesHarian;
+    return `
+      <a href="${r.href}" class="group vivid-card rounded-[20px] p-4 flex flex-col justify-between" style="background:${p.bg};border-color:${p.border};--card-border-hover:${p.hover};--card-shadow:${p.shadow};--card-glow:${p.glow}">
+        <div class="relative z-10 flex items-start justify-between gap-2">
+          <div class="icon-3d w-11 h-11" style="background:${p.iconBg};--icon-shadow:${p.iconShadow}">
+            <i data-lucide="${r.icon}" class="w-[22px] h-[22px]" stroke-width="2.2"></i>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background:${p.pillBg};color:${p.pillText}">${escapeHtml(stat.pill)}</span>
+        </div>
+        <div class="relative z-10 mt-3.5">
+          <div class="text-[14px] font-semibold flex items-center justify-between" style="color:${p.titleColor}">
+            <span>${escapeHtml(r.title)}</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition"></i>
+          </div>
+          <div class="text-[17px] font-bold mt-0.5 tracking-tight" style="color:${p.valueColor}">${escapeHtml(stat.value)}</div>
+          <div class="text-[11px] mt-1 leading-snug" style="color:var(--ts)">${escapeHtml(r.subtitle)}</div>
+        </div>
+      </a>
+    `;
+  }).join('');
+
+  // Back Office Modules Grid (excluding dashboard & laporan which already have dedicated sections)
+  const boModules = NAV_MODULES.filter((mod) => mod.key !== 'dashboard' && mod.key !== 'laporan');
+  document.getElementById('backoffice-shortcuts-grid').innerHTML = boModules
+    .map((mod) => {
+      const p = MODULE_PALETTES[mod.key] || MODULE_PALETTES.dashboard;
+      return `
+      <a href="${mod.href}" class="group vivid-card rounded-[18px] p-3.5 flex flex-col justify-between" style="background:${p.bg};border-color:${p.border};--card-border-hover:${p.hover};--card-shadow:${p.shadow};--card-glow:${p.glow}">
+        <div class="relative z-10 flex items-center justify-between mb-2.5">
+          <div class="icon-3d w-10 h-10" style="background:${p.iconBg};--icon-shadow:${p.iconShadow}">
+            <i data-lucide="${mod.icon}" class="w-5 h-5" stroke-width="2.2"></i>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition" style="color:${p.title}"></i>
+        </div>
+        <div class="relative z-10">
+          <div class="text-[13px] font-semibold" style="color:${p.title}">${escapeHtml(mod.label)}</div>
+          <div class="text-[11px] mt-0.5 line-clamp-2" style="color:var(--ts)">${escapeHtml(mod.desc)}</div>
+        </div>
+      </a>
+    `;
+    })
+    .join('');
+
+  // Low stock list
+  const lowEl = document.getElementById('low-stock-list');
+  if (m.lowStockItems.length === 0) {
+    lowEl.innerHTML = `<div class="rounded-2xl p-3.5 text-[12px]" style="background:var(--soft);color:var(--dg)">Semua stok barang berada di atas batas minimum.</div>`;
+  } else {
+    lowEl.innerHTML = m.lowStockItems.slice(0, 8).map((b) => {
+      const bal = qtyKeBal(Number(b.stok_sekarang || 0), 'pcs', b);
+      return `
+        <a href="stok_masuk.html" class="notif flex items-center justify-between gap-2 border border-[#eef2f0]">
+          <div class="min-w-0">
+            <div class="text-[13px] font-semibold truncate">${escapeHtml(b.nama_barang || 'Barang')}</div>
+            <div class="text-[11px] truncate" style="color:var(--ts)">${escapeHtml(b.supplier || 'Tanpa supplier')}</div>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full flex-shrink-0" style="background:#fdf0ea;color:#9a3b1b">
+            ${bal.toLocaleString('id-ID', { maximumFractionDigits: 1 })} Bal
+          </span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  renderRecentTransactions();
+  renderCalendar();
+  lucide.createIcons();
+}
+
+function renderRecentTransactions() {
+  const listEl = document.getElementById('recent-tx-list');
+  let list = state.kirimHeader
+    .slice()
+    .sort((a, b) => new Date(b.tanggal || b.created_at || 0) - new Date(a.tanggal || a.created_at || 0));
+
+  if (state.txFilter === 'cash') list = list.filter((k) => Number(k.bayar_cash || 0) > 0);
+  if (state.txFilter === 'trf') list = list.filter((k) => Number(k.bayar_transfer || 0) > 0);
+
+  const top5 = list.slice(0, 5);
+  if (top5.length === 0) {
+    listEl.innerHTML = `<div class="text-[12px] py-4 text-center" style="color:var(--ts)">Belum ada transaksi pada filter ini.</div>`;
+    return;
+  }
+
+  const cols = ['#A7F3D0', '#F8E8D8', '#F2B074', '#DDF7EA', '#bfe9d3'];
+  listEl.innerHTML = top5
+    .map((k, i) => {
+      const agen = k.nama_agen || 'Umum';
+      const total = Number(k.total_kirim || 0);
+      const tgl = toLocalDateStr(k.tanggal || k.created_at);
+      return `
+        <div class="notif flex items-center gap-3">
+          <div class="av w-10 h-10 text-xs" style="background:${cols[i % cols.length]}">${escapeHtml(getInitials(agen))}</div>
+          <div class="flex-1 min-w-0">
+            <div class="text-[13px] font-medium truncate">${escapeHtml(agen)}</div>
+            <div class="text-[11px] truncate" style="color:var(--ts)">${escapeHtml(k.no_nota || '-')} · ${escapeHtml(tgl)}</div>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <div class="text-[12px] font-semibold">${formatRp(total)}</div>
+            <a href="laporan.html?tab=salesHarian" class="text-[10px] font-semibold hover:underline" style="color:var(--dg)">Rincian</a>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+// Real Monthly Calendar linked to daily sales
+let calCursor = new Date();
+calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth(), 1);
+let selectedDayKey = getTodayStr();
+
+function renderCalendar() {
+  const year = calCursor.getFullYear();
+  const month = calCursor.getMonth();
+  const todayKey = getTodayStr();
+
+  document.getElementById('cal-title').textContent = calCursor.toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric'
+  });
+
+  // Hitung jumlah nota per tanggal untuk titik indikator
+  const txCountByDay = {};
+  state.kirimHeader.forEach((k) => {
+    const key = toLocalDateStr(k.tanggal || k.created_at);
+    if (key) txCountByDay[key] = (txCountByDay[key] || 0) + 1;
+  });
+
+  const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0 = Min
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const totalCells = Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
+
+  const calEl = document.getElementById('cal');
+  const cells = [];
+
+  for (let i = 0; i < totalCells; i++) {
+    const dt = new Date(year, month, 1 - firstDayOfWeek + i);
+    const key = toLocalDateStr(dt);
+    const isOtherMonth = dt.getMonth() !== month;
+    const isToday = key === todayKey;
+    const isSelected = key === selectedDayKey;
+    const isSunday = dt.getDay() === 0;
+    const hasTx = (txCountByDay[key] || 0) > 0;
+
+    const classes = [
+      'cal-cell',
+      isOtherMonth ? 'other-month' : '',
+      isSunday ? 'is-sunday' : '',
+      isToday ? 'is-today' : '',
+      isSelected ? 'on' : ''
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    cells.push(`
+      <button type="button" class="${classes}" data-key="${key}" title="${key}${hasTx ? ` (${txCountByDay[key]} nota)` : ''}">
+        <span>${dt.getDate()}</span>
+        ${hasTx ? '<span class="cal-dot"></span>' : '<span class="w-[5px] h-[5px] mt-[2px]"></span>'}
+      </button>
+    `);
+  }
+
+  calEl.innerHTML = cells.join('');
+  calEl.querySelectorAll('.cal-cell').forEach((el) => {
+    el.onclick = () => {
+      selectedDayKey = el.dataset.key;
+      const picked = new Date(`${selectedDayKey}T00:00:00`);
+      if (!Number.isNaN(picked.getTime()) && (picked.getMonth() !== month || picked.getFullYear() !== year)) {
+        calCursor = new Date(picked.getFullYear(), picked.getMonth(), 1);
+      }
+      renderCalendar();
+    };
+  });
+
+  const dayTxs = state.kirimHeader.filter((k) => toLocalDateStr(k.tanggal || k.created_at) === selectedDayKey);
+  const dayTotal = dayTxs.reduce((s, k) => s + Number(k.total_kirim || 0), 0);
+  const selectedDateObj = new Date(`${selectedDayKey}T00:00:00`);
+  const formattedLabel = Number.isNaN(selectedDateObj.getTime())
+    ? selectedDayKey
+    : selectedDateObj.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+  document.getElementById('cal-day-label').textContent = `Omzet ${formattedLabel}`;
+  document.getElementById('cal-day-total').textContent = formatRp(dayTotal);
+  document.getElementById('cal-day-nota').textContent = `${dayTxs.length} Nota`;
+}
+
+document.getElementById('cal-prev').addEventListener('click', () => {
+  calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+  renderCalendar();
+});
+document.getElementById('cal-next').addEventListener('click', () => {
+  calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+  renderCalendar();
+});
+document.getElementById('cal-today').addEventListener('click', () => {
+  const now = new Date();
+  calCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+  selectedDayKey = getTodayStr();
+  renderCalendar();
+});
+
+// Period & Tx Tabs
+document.getElementById('period-seg').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.period = btn.dataset.period;
+    document.getElementById('period-seg').querySelectorAll('button').forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('on', active);
+      b.style.background = active ? 'var(--mint)' : 'transparent';
+      b.style.color = active ? 'var(--dg)' : '#d6ebe2';
+    });
+    renderDashboardUI();
+  });
+});
+
+document.getElementById('tx-tabs').querySelectorAll('.tab').forEach((t) => {
+  t.addEventListener('click', () => {
+    document.getElementById('tx-tabs').querySelectorAll('.tab').forEach((x) => x.classList.remove('on'));
+    t.classList.add('on');
+    state.txFilter = t.dataset.txfilter;
+    renderRecentTransactions();
+  });
+});
+
+// Modal All Modules
+const modulesModal = document.getElementById('modules-modal');
+document.getElementById('open-modules-btn').addEventListener('click', () => {
+  const palettes = window.__MODULE_PALETTES || {};
+  document.getElementById('all-modules-grid').innerHTML = NAV_MODULES.map((m) => {
+    const p = palettes[m.key] || { bg: '#f7faf8', border: '#e6ede9', hover: '#0D2B24', shadow: 'rgba(13,43,36,0.18)', glow: 'rgba(16,185,129,0.08)', iconBg: 'linear-gradient(135deg,#0D2B24,#145345)', iconShadow: 'rgba(13,43,36,0.35)', title: '#0D2B24' };
+    return `
+    <a href="${m.href}" class="group vivid-card flex items-center gap-3 p-3 rounded-2xl" style="background:${p.bg};border-color:${p.border};--card-border-hover:${p.hover};--card-shadow:${p.shadow};--card-glow:${p.glow}">
+      <div class="icon-3d relative z-10 w-10 h-10" style="background:${p.iconBg};--icon-shadow:${p.iconShadow}">
+        <i data-lucide="${m.icon}" class="w-5 h-5" stroke-width="2.2"></i>
+      </div>
+      <div class="relative z-10 min-w-0">
+        <div class="text-[13px] font-semibold" style="color:${p.title}">${escapeHtml(m.label)}</div>
+        <div class="text-[11px] truncate" style="color:var(--ts)">${escapeHtml(m.desc)}</div>
+      </div>
+    </a>
+  `;
+  }).join('');
+  modulesModal.classList.remove('hidden');
+  lucide.createIcons();
+});
+document.getElementById('close-modules-modal').addEventListener('click', () => modulesModal.classList.add('hidden'));
+modulesModal.addEventListener('click', (e) => {
+  if (e.target === modulesModal) modulesModal.classList.add('hidden');
+});
+
+async function safeQuery(promise) {
+  try {
+    const res = await promise;
+    return res?.data || [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function initDashboard() {
+  const cachedDash = getPageCache('dashboard');
+  if (cachedDash) {
+    Object.assign(state, cachedDash);
+    renderDashboardUI();
+  }
+
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  state.toko = ctx.toko;
+  state.profile = ctx.profile;
+
+  document.title = `${ctx.shell.storeName} — Dashboard POS`;
+  applyShellToDom(ctx.shell, doLogout);
+
+  const tokoId = ctx.profile?.toko_id;
+  if (tokoId) {
+    const [kirimHead, kirimDet, pbHead, pbDet, brg, agn, driver, bahan, pending] = await Promise.all([
+      safeQuery(_supabase.from('transaksi_pengiriman').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('transaksi_pengiriman_detail').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('pembelian_header').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('pembelian_detail').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('barang').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('agen').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('rekap_laporan_driver').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('stok_keluar_bahan').select('*').eq('toko_id', tokoId)),
+      safeQuery(_supabase.from('pesanan_pending').select('id').eq('toko_id', tokoId))
+    ]);
+
+    state.kirimHeader = kirimHead;
+    state.kirimDetail = kirimDet;
+    state.pbHeader = pbHead;
+    state.pbDetail = pbDet;
+    state.barang = brg;
+    state.agen = agn;
+    state.driver = driver;
+    state.stokKeluarBahan = bahan;
+    state.pending = pending;
+
+    setPageCache('dashboard', {
+      kirimHeader: kirimHead,
+      kirimDetail: kirimDet,
+      pbHeader: pbHead,
+      pbDetail: pbDet,
+      barang: brg,
+      agen: agn,
+      driver: driver,
+      stokKeluarBahan: bahan,
+      pending: pending
+    });
+  }
+
+  renderDashboardUI();
+}
+
+initDashboard();
+</script>
+</body>
+</html>

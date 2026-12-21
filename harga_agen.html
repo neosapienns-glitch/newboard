@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setting Harga Khusus — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .harga-table-scroll {
+    max-height: 348px;
+    min-height: 220px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Matriks Harga Khusus</span>
+        <a href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Harga Khusus <span style="color:var(--orange)">Agen &amp; Supplier</span>
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-4" style="color:#b8d1c7">
+        Atur harga jual per Bal (otomatis menghitung Pack &amp; Pcs) untuk setiap kontak agar langsung terisi di POS Kasir.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <button type="button" onclick="bukaModal()" class="btn text-[13px] px-5 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="tag" class="w-4 h-4"></i>
+          <span>Set Harga Baru</span>
+        </button>
+        <a href="agen.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          <span>Master Agen</span>
+        </a>
+        <a href="pos_kasir.html" class="btn glass text-[12px] px-4 py-2 text-white">
+          <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+          <span>Buka POS Kasir</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2.5">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[200px]">
+        <div class="text-[11px]" style="color:#b8d1c7">Total Tarif Khusus</div>
+        <div class="text-[22px] font-semibold text-white mt-0.5"><span id="hero-harga-count">0</span> Item</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)"><span id="hero-agen-teratur">0</span> kontak aktif diatur</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARD DAFTAR AGEN / DETAIL RINCIAN -->
+  <section class="card p-5">
+    <!-- TAMPILAN 1: DAFTAR AGEN -->
+    <div id="viewDaftarAgen">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="seg" id="tipe-seg" role="tablist">
+          <button type="button" class="on" data-tipe="">Semua</button>
+          <button type="button" data-tipe="Agen">Agen</button>
+          <button type="button" data-tipe="Supplier">Supplier</button>
+          <button type="button" data-tipe="Umum">Umum</button>
+        </div>
+        <select id="filterTipeKontak" class="hidden" onchange="renderDaftarAgen()">
+          <option value="">-- Semua Kategori --</option>
+          <option value="Supplier">Supplier Saja</option>
+          <option value="Agen">Agen Saja</option>
+          <option value="Umum">Pelanggan Umum</option>
+        </select>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <div class="input-wrap flex-1 sm:w-[240px]">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
+            <input type="text" id="pencarianAgen" class="input-field py-2 text-[13px]" placeholder="Cari nama kontak..." onkeyup="renderDaftarAgen()">
+          </div>
+          <button type="button" onclick="bukaModal()" class="btn px-4 py-2 text-[12px] flex-shrink-0" style="background:var(--dg);color:#fff">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Set Harga</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pos-table-wrap harga-table-scroll">
+        <table id="tabelAgen" class="pos-table">
+          <thead>
+            <tr>
+              <th>Nama Kontak</th>
+              <th>Tipe</th>
+              <th>Item Diatur</th>
+              <th class="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="isiTabelAgen">
+            <tr><td colspan="4" class="text-center py-8" style="color:var(--ts)">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAMPILAN 2: RINCIAN BARANG AGEN -->
+    <div id="viewDetailAgen" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[#eef2f0]">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="kembaliKeDaftarAgen()" class="btn px-3.5 py-2 text-[12px]" style="background:#eef2f0;color:var(--tp)">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali
+          </button>
+          <h3 id="judulDetailAgen" class="text-[16px] font-semibold">Rincian Agen</h3>
+        </div>
+        <button type="button" onclick="bukaModalTerkaitAgen()" class="btn px-4 py-2 text-[12px]" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Barang
+        </button>
+      </div>
+
+      <div class="pos-table-wrap harga-table-scroll">
+        <table id="tabelDetail" class="pos-table">
+          <thead>
+            <tr>
+              <th>Nama Barang</th>
+              <th>Harga Bal</th>
+              <th>Harga Pack</th>
+              <th>Harga Pcs</th>
+              <th class="text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="isiTabelDetail"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-2">
+      <h3 class="font-semibold">Ringkasan Cakupan</h3>
+      <span class="badge-pill badge-soft" id="aside-cakupan-badge">0 kontak</span>
+    </div>
+    <p class="text-[11px] mb-4" style="color:var(--ts)">Persentase kontak yang sudah memiliki daftar harga khusus</p>
+    <div class="space-y-3" id="aside-cakupan-bars"></div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Panduan Konversi</h3>
+    <div class="space-y-2.5 text-[12px]" style="color:var(--ts)">
+      <div class="rounded-2xl p-3.5 border border-[#e6ede9]" style="background:#f9fbfa">
+        <div class="font-semibold mb-1" style="color:var(--dg)">1. Isi Harga per Bal</div>
+        <div>Harga Pack dan Pcs dihitung otomatis sesuai konversi di Master Barang.</div>
+      </div>
+      <div class="rounded-2xl p-3.5 border border-[#e6ede9]" style="background:#f9fbfa">
+        <div class="font-semibold mb-1" style="color:var(--dg)">2. Otomatis di Kasir</div>
+        <div>POS Kasir dan Stok Masuk langsung menarik tarif khusus saat agen atau supplier dipilih.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Terkait</h3>
+    <div class="space-y-1">
+      <a href="agen.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="users" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Master Agen &amp; Supplier</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Tambah atau edit kontak mitra</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="barang.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--beige);color:var(--dg)"><i data-lucide="package" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Master Barang</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Cek modal &amp; konversi Bal/Pack/Pcs</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<!-- MODAL AKSI -->
+<div id="modalAksi" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="txtNamaItemAksi">
+  <div class="card-static w-full max-w-[340px] p-6 text-center">
+    <h3 class="text-[17px] font-semibold">Pilihan Aksi</h3>
+    <p id="txtNamaItemAksi" class="text-[13px] mt-1 mb-5 font-medium" style="color:var(--ts)"></p>
+    <div class="flex flex-col gap-2.5">
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:var(--mint);color:var(--dg)" onclick="pilihAksiEdit()">
+        <i data-lucide="pencil" class="w-4 h-4"></i> Edit Harga
+      </button>
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:#fdf0ea;color:#9a3b1b" onclick="pilihAksiHapus()">
+        <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus Harga
+      </button>
+      <button type="button" class="btn w-full py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)" onclick="tutupModalAksi()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SET HARGA -->
+<div id="modalHarga" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="card-static w-full max-w-[500px] p-6 max-h-[92vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl grid place-items-center" style="background:var(--soft);color:var(--dg)">
+          <i data-lucide="tags" class="w-4 h-4"></i>
+        </div>
+        <h3 id="modalTitle" class="text-[17px] font-semibold">Set Harga Khusus</h3>
+      </div>
+      <button type="button" onclick="tutupModal()" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="space-y-3.5">
+      <div>
+        <label for="inAgen" class="block text-[12px] font-medium mb-1">Pilih Kontak (Agen / Supplier) *</label>
+        <select id="inAgen" class="input-field pl-4" onchange="filterBarangAgen()"><option value="">-- Pilih --</option></select>
+      </div>
+
+      <div>
+        <label for="inBarang" class="block text-[12px] font-medium mb-1">Pilih Barang *</label>
+        <select id="inBarang" class="input-field pl-4" onchange="onBarangPilih()"><option value="">-- Pilih Kontak Dahulu --</option></select>
+      </div>
+
+      <div id="infoHargaBeli" class="hidden rounded-2xl px-4 py-3 text-[12px] font-semibold items-center justify-between" style="background:var(--soft);color:var(--dg)">
+        <span>Harga Beli Dasar (Modal):</span>
+        <span id="txtHargaBeliDasar" class="text-[14px]">Rp 0</span>
+      </div>
+
+      <div id="infoKonversiHarga" class="hidden rounded-2xl px-3.5 py-2.5 text-[11px] font-medium border border-[#e6ede9]" style="background:#f9fbfa;color:var(--ts)"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label for="inBal" class="block text-[12px] font-medium mb-1">Harga Bal *</label>
+          <input type="text" id="inBal" placeholder="0" class="input-field pl-3" oninput="formatRibuan(this); hitungHargaTurunan()">
+        </div>
+        <div>
+          <label for="inPack" class="block text-[12px] font-medium mb-1">Harga Pack</label>
+          <input type="text" id="inPack" placeholder="0" readonly class="input-field pl-3 opacity-80">
+        </div>
+        <div>
+          <label for="inPcs" class="block text-[12px] font-medium mb-1">Harga Pcs</label>
+          <input type="text" id="inPcs" placeholder="0" readonly class="input-field pl-3 opacity-80">
+        </div>
+      </div>
+
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" onclick="tutupModal()" class="btn flex-1 py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)">Tutup</button>
+        <button type="button" id="btnSimpan" onclick="simpanHarga()" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  getPageCache,
+  setPageCache,
+  getInitials,
+  escapeHtml,
+  showToast
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'harga_agen',
+  pageBadge: 'Harga Khusus',
+  pageSubtitle: 'Matriks tarif jual & beli per agen dan supplier',
+  onLogout: doLogout
+});
+
+let editId = null;
+let tokoIdGlobal = null;
+let agenTerpilihId = null;
+let selectedAksiId = null;
+let listAgenCache = [], listBarangCache = [], listHargaKhususCache = [];
+
+function showModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+['modalHarga', 'modalAksi'].forEach((id) => {
+  document.getElementById(id).addEventListener('click', (e) => {
+    if (e.target.id === id) hideModal(id);
+  });
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    hideModal('modalHarga');
+    hideModal('modalAksi');
+  }
+});
+
+document.getElementById('tipe-seg').querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.getElementById('tipe-seg').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('filterTipeKontak').value = btn.dataset.tipe;
+    renderDaftarAgen();
+  });
+});
+
+function formatRibuan(input) {
+  const val = input.value.replace(/[^0-9]/g, '');
+  input.value = val ? parseInt(val, 10).toLocaleString('id-ID') : '';
+}
+function parseRupiah(str) { return str ? parseInt(str.toString().replace(/\./g, ''), 10) || 0 : 0; }
+
+function hitungHargaTurunan() {
+  const barangId = document.getElementById('inBarang').value;
+  const barang = listBarangCache.find((b) => String(b.id) === String(barangId));
+  const hargaBal = parseRupiah(document.getElementById('inBal').value);
+  const info = document.getElementById('infoKonversiHarga');
+
+  if (!barang || hargaBal <= 0) {
+    document.getElementById('inPack').value = '';
+    document.getElementById('inPcs').value = '';
+    info.classList.add('hidden');
+    return;
+  }
+
+  const jenis = barang.satuan_jenis || 'pcs';
+  const isiPack = Number(barang.isi_pack) || 1;
+  const isiPcs = Number(barang.isi_pcs) || 1;
+  let hargaPack = hargaBal;
+  let hargaPcs = hargaBal;
+  let keterangan = '';
+
+  if (jenis === 'kg') {
+    keterangan = 'Barang Kg: harga Pack/Pcs mengikuti harga Bal.';
+  } else if (jenis === 'lembar') {
+    hargaPack = Math.round(hargaBal / isiPack);
+    hargaPcs = Math.round(hargaPack / isiPcs);
+    keterangan = `1 Pack = ${isiPcs} Lembar`;
+  } else {
+    hargaPack = Math.round(hargaBal / isiPack);
+    hargaPcs = Math.round(hargaPack / isiPcs);
+    keterangan = `1 Bal = ${isiPack} Pack, 1 Pack = ${isiPcs} Pcs`;
+  }
+
+  document.getElementById('inPack').value = hargaPack.toLocaleString('id-ID');
+  document.getElementById('inPcs').value = hargaPcs.toLocaleString('id-ID');
+  info.textContent = `${keterangan} | Bal Rp ${hargaBal.toLocaleString('id-ID')} -> Pack Rp ${hargaPack.toLocaleString('id-ID')} -> Pcs Rp ${hargaPcs.toLocaleString('id-ID')}`;
+  info.classList.remove('hidden');
+}
+
+function getTipeKontak(a) { return a.tipe_agen || a.type_agen || 'Agen'; }
+
+function bukaModal() {
+  editId = null;
+  document.getElementById('modalTitle').textContent = 'Set Harga Khusus Baru';
+  document.getElementById('inAgen').value = '';
+  document.getElementById('inBarang').value = '';
+  document.getElementById('infoHargaBeli').classList.add('hidden');
+  document.getElementById('infoHargaBeli').classList.remove('flex');
+  document.getElementById('inBal').value = '';
+  document.getElementById('inPack').value = '';
+  document.getElementById('inPcs').value = '';
+  document.getElementById('infoKonversiHarga').classList.add('hidden');
+  showModal('modalHarga');
+  lucide.createIcons();
+}
+
+function bukaModalTerkaitAgen() {
+  bukaModal();
+  if (agenTerpilihId) {
+    document.getElementById('inAgen').value = agenTerpilihId;
+    filterBarangAgen();
+  }
+}
+
+function tutupModal() { hideModal('modalHarga'); muatHarga(); }
+
+function bukaModalAksi(id) {
+  selectedAksiId = id;
+  const item = listHargaKhususCache.find((h) => String(h.id) === String(id));
+  document.getElementById('txtNamaItemAksi').textContent = item && item.barang ? item.barang.nama_barang : 'Item Harga';
+  showModal('modalAksi');
+  lucide.createIcons();
+}
+function tutupModalAksi() { selectedAksiId = null; hideModal('modalAksi'); }
+function pilihAksiEdit() { const id = selectedAksiId; tutupModalAksi(); if (id) editHarga(id); }
+function pilihAksiHapus() { const id = selectedAksiId; tutupModalAksi(); if (id) hapusHarga(id); }
+
+async function muatDropdown() {
+  const [{ data: agen }, { data: barang }] = await Promise.all([
+    _supabase.from('agen').select('*').eq('toko_id', tokoIdGlobal).order('nama_agen'),
+    _supabase.from('barang').select('*').eq('toko_id', tokoIdGlobal).order('nama_barang')
+  ]);
+  listAgenCache = agen || [];
+  listBarangCache = barang || [];
+
+  document.getElementById('inAgen').innerHTML =
+    '<option value="">-- Pilih Kontak (Agen / Supplier) --</option>' +
+    listAgenCache.map((a) => {
+      const labelTipe = getTipeKontak(a);
+      return `<option value="${escapeHtml(a.id)}" data-nama="${escapeHtml(a.nama_agen)}" data-tipe="${escapeHtml(labelTipe)}">${escapeHtml(a.nama_agen)} (${escapeHtml(labelTipe)})</option>`;
+    }).join('');
+}
+
+function filterBarangAgen(selectedBarangId = null) {
+  const selAgenElem = document.getElementById('inAgen');
+  const agId = selAgenElem.value;
+  const selBrg = document.getElementById('inBarang');
+
+  if (!agId) {
+    selBrg.innerHTML = '<option value="">-- Pilih Kontak Dahulu --</option>';
+    document.getElementById('infoHargaBeli').classList.add('hidden');
+    return;
+  }
+
+  const selectedOption = selAgenElem.options[selAgenElem.selectedIndex];
+  const labelTipe = (selectedOption.getAttribute('data-tipe') || '').toLowerCase();
+  const namaAgen = selectedOption.getAttribute('data-nama') || '';
+
+  let filteredBarang = [];
+  if (labelTipe.includes('supplier') && !labelTipe.includes('agen')) {
+    const namaSupplier = namaAgen.trim().toLowerCase();
+    filteredBarang = listBarangCache.filter((b) => (b.supplier || '').trim().toLowerCase() === namaSupplier);
+    selBrg.innerHTML =
+      filteredBarang.length === 0
+        ? '<option value="">-- Tidak ada barang dari supplier ini --</option>'
+        : '<option value="">-- Pilih Barang dari Supplier Ini --</option>' +
+          filteredBarang.map((b) => `<option value="${escapeHtml(b.id)}" data-hargabeli="${b.harga_beli_dasar || 0}">${escapeHtml(b.nama_barang)}</option>`).join('');
+  } else if (labelTipe.includes('agen')) {
+    const namaAgenClean = namaAgen.trim().toLowerCase();
+    filteredBarang = listBarangCache.filter((b) => (b.supplier || '').trim().toLowerCase() !== namaAgenClean);
+    selBrg.innerHTML =
+      filteredBarang.length === 0
+        ? '<option value="">-- Tidak ada barang tersedia --</option>'
+        : '<option value="">-- Pilih Barang untuk Agen --</option>' +
+          filteredBarang.map((b) => `<option value="${escapeHtml(b.id)}" data-hargabeli="${b.harga_beli_dasar || 0}">${escapeHtml(b.nama_barang)} (${escapeHtml(b.kategori || 'Barang Jadi')})</option>`).join('');
+  } else {
+    filteredBarang = listBarangCache;
+    selBrg.innerHTML =
+      '<option value="">-- Pilih Barang --</option>' +
+      filteredBarang.map((b) => `<option value="${escapeHtml(b.id)}" data-hargabeli="${b.harga_beli_dasar || 0}">${escapeHtml(b.nama_barang)} (${escapeHtml(b.kategori || 'Barang Jadi')})</option>`).join('');
+  }
+
+  if (selectedBarangId) {
+    selBrg.value = selectedBarangId;
+    onBarangPilih();
+  } else {
+    document.getElementById('infoHargaBeli').classList.add('hidden');
+    document.getElementById('inBal').value = '';
+    document.getElementById('inPack').value = '';
+    document.getElementById('inPcs').value = '';
+    document.getElementById('infoKonversiHarga').classList.add('hidden');
+  }
+}
+
+function onBarangPilih() {
+  const selAgenElem = document.getElementById('inAgen');
+  const agId = selAgenElem.value;
+  const selBrg = document.getElementById('inBarang');
+  const barangId = selBrg.value;
+
+  if (!barangId) {
+    document.getElementById('infoHargaBeli').classList.add('hidden');
+    document.getElementById('inBal').value = '';
+    document.getElementById('inPack').value = '';
+    document.getElementById('inPcs').value = '';
+    document.getElementById('infoKonversiHarga').classList.add('hidden');
+    return;
+  }
+
+  const selectedOption = selAgenElem.options[selAgenElem.selectedIndex];
+  const labelTipe = (selectedOption ? selectedOption.getAttribute('data-tipe') : '').toLowerCase();
+  const selectedBrgOpt = selBrg.options[selBrg.selectedIndex];
+  const hargaBeliDasar = selectedBrgOpt ? selectedBrgOpt.getAttribute('data-hargabeli') : 0;
+
+  const infoBox = document.getElementById('infoHargaBeli');
+  const txtHarga = document.getElementById('txtHargaBeliDasar');
+
+  if (hargaBeliDasar && Number(hargaBeliDasar) > 0) {
+    txtHarga.textContent = `Rp ${parseInt(hargaBeliDasar, 10).toLocaleString('id-ID')}`;
+    infoBox.classList.remove('hidden');
+    infoBox.classList.add('flex');
+  } else {
+    infoBox.classList.add('hidden');
+    infoBox.classList.remove('flex');
+    txtHarga.textContent = 'Rp 0';
+  }
+
+  const existingHarga = listHargaKhususCache.find((h) => h.agen_id === agId && h.barang_id === barangId);
+  if (existingHarga) {
+    document.getElementById('inBal').value = existingHarga.harga_bal ? parseInt(existingHarga.harga_bal, 10).toLocaleString('id-ID') : '';
+    hitungHargaTurunan();
+    editId = existingHarga.id;
+    document.getElementById('modalTitle').textContent = 'Edit Harga Khusus';
+  } else {
+    editId = null;
+    document.getElementById('modalTitle').textContent = 'Set Harga Khusus Baru';
+    if (labelTipe.includes('supplier') && !labelTipe.includes('agen') && Number(hargaBeliDasar) > 0) {
+      document.getElementById('inBal').value = parseInt(hargaBeliDasar, 10).toLocaleString('id-ID');
+      hitungHargaTurunan();
+    } else {
+      document.getElementById('inBal').value = '';
+      document.getElementById('inPack').value = '';
+      document.getElementById('inPcs').value = '';
+      document.getElementById('infoKonversiHarga').classList.add('hidden');
+    }
+  }
+}
+
+function updateStatsHarga() {
+  const uniqueAgen = new Set(listHargaKhususCache.map((h) => h.agen_id)).size;
+  document.getElementById('hero-harga-count').textContent = listHargaKhususCache.length;
+  document.getElementById('hero-agen-teratur').textContent = uniqueAgen;
+  document.getElementById('aside-cakupan-badge').textContent = `${uniqueAgen} / ${listAgenCache.length} kontak`;
+
+  const totalAgen = listAgenCache.length;
+  const sudahDiatur = listAgenCache.filter((a) => listHargaKhususCache.some((h) => h.agen_id === a.id)).length;
+  const belumDiatur = totalAgen - sudahDiatur;
+  const bars = [
+    { label: 'Sudah Punya Tarif Khusus', count: sudahDiatur, color: '#A7F3D0' },
+    { label: 'Belum Diatur (Harga Dasar)', count: belumDiatur, color: '#F2B074' }
+  ];
+  document.getElementById('aside-cakupan-bars').innerHTML = bars.map((b) => {
+    const pct = totalAgen > 0 ? Math.round((b.count / totalAgen) * 100) : 0;
+    return `
+      <div>
+        <div class="flex justify-between text-[12px] mb-1">
+          <span style="color:var(--ts)">${b.label}</span>
+          <span class="font-semibold">${b.count} (${pct}%)</span>
+        </div>
+        <div class="bar"><i style="width:${pct}%;background:${b.color}"></i></div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function muatHarga() {
+  if (!tokoIdGlobal) return;
+  const { data, error } = await _supabase
+    .from('harga_agen')
+    .select('id, agen_id, barang_id, harga_bal, harga_pack, harga_pcs, agen(nama_agen, tipe_agen), barang(nama_barang)')
+    .eq('toko_id', tokoIdGlobal);
+
+  if (error) {
+    showToast('Gagal memuat harga', error.message, 'var(--orange)');
+    return;
+  }
+
+  listHargaKhususCache = data || [];
+  setPageCache('harga_agen', { agen: listAgenCache, barang: listBarangCache, harga: listHargaKhususCache });
+  updateStatsHarga();
+
+  if (agenTerpilihId) renderDetailAgen();
+  else renderDaftarAgen();
+}
+
+function renderDaftarAgen() {
+  const fTipe = document.getElementById('filterTipeKontak').value;
+  const fPencarian = document.getElementById('pencarianAgen').value.toLowerCase();
+  const tbody = document.getElementById('isiTabelAgen');
+  const cols = ['#A7F3D0', '#F8E8D8', '#F2B074', '#DDF7EA'];
+
+  const rows = listAgenCache
+    .filter((agen) => {
+      const tipe = getTipeKontak(agen);
+      if (fTipe && tipe !== fTipe) return false;
+      if (fPencarian && !(agen.nama_agen || '').toLowerCase().includes(fPencarian)) return false;
+      return true;
+    })
+    .map((agen, i) => {
+      const tipe = getTipeKontak(agen);
+      const count = listHargaKhususCache.filter((h) => h.agen_id === agen.id).length;
+      const badgeCls = tipe.toLowerCase().includes('supplier') ? 'badge-mint' : tipe.toLowerCase().includes('motoris') ? 'badge-beige' : 'badge-soft';
+      return `
+        <tr onclick="lihatDetailAgen('${escapeHtml(agen.id)}')" class="cursor-pointer">
+          <td>
+            <div class="flex items-center gap-3">
+              <div class="av w-9 h-9 text-xs" style="background:${cols[i % cols.length]}">${escapeHtml(getInitials(agen.nama_agen))}</div>
+              <span class="font-semibold text-[13px]" style="color:var(--dg)">${escapeHtml(agen.nama_agen)}</span>
+            </div>
+          </td>
+          <td><span class="badge-pill ${badgeCls}">${escapeHtml(tipe)}</span></td>
+          <td><span class="badge-pill badge-neutral">${count} Item</span></td>
+          <td class="text-right">
+            <button type="button" class="btn px-3.5 py-1.5 text-[11px]" style="background:var(--soft);color:var(--dg)">Rincian</button>
+          </td>
+        </tr>
+      `;
+    });
+
+  tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="text-center py-8" style="color:var(--ts)">Tidak ada data yang sesuai filter.</td></tr>';
+}
+
+function lihatDetailAgen(agenId) {
+  agenTerpilihId = agenId;
+  document.getElementById('viewDaftarAgen').classList.add('hidden');
+  document.getElementById('viewDetailAgen').classList.remove('hidden');
+  const agenData = listAgenCache.find((a) => String(a.id) === String(agenId));
+  document.getElementById('judulDetailAgen').textContent = `Rincian Harga: ${agenData?.nama_agen || '-'} (${agenData ? getTipeKontak(agenData) : ''})`;
+  renderDetailAgen();
+  lucide.createIcons();
+}
+
+function kembaliKeDaftarAgen() {
+  agenTerpilihId = null;
+  document.getElementById('viewDetailAgen').classList.add('hidden');
+  document.getElementById('viewDaftarAgen').classList.remove('hidden');
+  renderDaftarAgen();
+}
+
+function renderDetailAgen() {
+  const tbody = document.getElementById('isiTabelDetail');
+  const items = listHargaKhususCache.filter((h) => h.agen_id === agenTerpilihId);
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8" style="color:var(--ts)">Belum ada item harga khusus untuk kontak ini.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = items.map((h) => {
+    const idSafe = escapeHtml(h.id);
+    return `
+      <tr>
+        <td class="font-semibold" style="color:var(--dg)">${escapeHtml(h.barang ? h.barang.nama_barang : '-')}</td>
+        <td class="font-medium">Rp ${parseFloat(h.harga_bal || 0).toLocaleString('id-ID')}</td>
+        <td>Rp ${parseFloat(h.harga_pack || 0).toLocaleString('id-ID')}</td>
+        <td>Rp ${parseFloat(h.harga_pcs || 0).toLocaleString('id-ID')}</td>
+        <td class="text-center">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="editHarga('${idSafe}')" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--soft)] transition" title="Edit">
+              <i data-lucide="pencil" class="w-3.5 h-3.5" style="color:var(--dg)"></i>
+            </button>
+            <button type="button" onclick="bukaModalAksi('${idSafe}')" class="w-8 h-8 rounded-full grid place-items-center hover:bg-[#eef2f0] transition" title="Opsi">
+              <i data-lucide="more-vertical" class="w-3.5 h-3.5" style="color:var(--ts)"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  lucide.createIcons();
+}
+
+async function editHarga(id) {
+  const { data } = await _supabase.from('harga_agen').select('*').eq('id', id).single();
+  if (!data) return;
+  editId = data.id;
+  document.getElementById('modalTitle').textContent = 'Edit Harga Khusus';
+  document.getElementById('inAgen').value = data.agen_id;
+  filterBarangAgen(data.barang_id);
+  document.getElementById('inBal').value = data.harga_bal ? parseInt(data.harga_bal, 10).toLocaleString('id-ID') : '';
+  hitungHargaTurunan();
+  showModal('modalHarga');
+  lucide.createIcons();
+}
+
+async function simpanHarga() {
+  const btn = document.getElementById('btnSimpan');
+  const agenId = document.getElementById('inAgen').value;
+  const barangId = document.getElementById('inBarang').value;
+  if (!agenId || !barangId) {
+    showToast('Data belum lengkap', 'Kontak dan Barang wajib dipilih.', 'var(--orange)');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan...';
+  try {
+    const customId = 'HRG-' + Date.now() + '-' + Math.floor(1000 + Math.random() * 9000);
+    const payload = {
+      id: customId,
+      toko_id: tokoIdGlobal,
+      agen_id: agenId,
+      barang_id: barangId,
+      harga_bal: parseRupiah(document.getElementById('inBal').value),
+      harga_pack: parseRupiah(document.getElementById('inPack').value),
+      harga_pcs: parseRupiah(document.getElementById('inPcs').value)
+    };
+
+    let res;
+    if (editId) {
+      delete payload.id;
+      res = await _supabase.from('harga_agen').update(payload).eq('id', editId);
+    } else {
+      res = await _supabase.from('harga_agen').insert([payload]);
+    }
+    if (res.error) throw res.error;
+
+    await muatHarga();
+    document.getElementById('inBarang').value = '';
+    document.getElementById('infoHargaBeli').classList.add('hidden');
+    document.getElementById('inBal').value = '';
+    document.getElementById('inPack').value = '';
+    document.getElementById('inPcs').value = '';
+    document.getElementById('infoKonversiHarga').classList.add('hidden');
+    editId = null;
+    document.getElementById('modalTitle').textContent = 'Set Harga Khusus Baru';
+    showToast('Harga tersimpan', 'Tarif khusus berhasil diperbarui.', 'var(--mint)');
+  } catch (e) {
+    showToast('Gagal menyimpan', e.message, 'var(--orange)');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Simpan';
+  }
+}
+
+async function hapusHarga(id) {
+  if (!confirm('Hapus pengaturan harga ini?')) return;
+  await _supabase.from('harga_agen').delete().eq('id', id);
+  await muatHarga();
+  showToast('Harga dihapus', 'Pengaturan tarif khusus dihapus.', 'var(--mint)');
+}
+
+async function verifikasiSesi() {
+  const cached = getPageCache('harga_agen');
+  if (cached) {
+    listAgenCache = cached.agen || [];
+    listBarangCache = cached.barang || [];
+    listHargaKhususCache = cached.harga || [];
+    updateStatsHarga();
+    renderDaftarAgen();
+  }
+
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
+
+  tokoIdGlobal = ctx.profile?.toko_id || null;
+  document.title = `Setting Harga Khusus — ${ctx.shell.storeName}`;
+  applyShellToDom(ctx.shell, doLogout);
+
+  await muatDropdown();
+  await muatHarga();
+}
+
+verifikasiSesi();
+</script>
+</body>
+</html>
