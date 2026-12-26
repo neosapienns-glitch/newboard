@@ -235,16 +235,22 @@ async function loadTabelRiwayat() {
   tbody.innerHTML = '';
   if (riwayat) {
     riwayat.forEach((r) => {
-      const linkNotaHtml = r.no_nota_referensi && r.no_nota_referensi !== 'NON-NOTA'
-        ? `<span class="nota-link" onclick="bukaStrukNota('${r.no_nota_referensi}')">${r.no_nota_referensi}</span>`
-        : `<span style="color:#666;">${r.no_nota_referensi || '-'}</span>`;
-      tbody.innerHTML += `<tr>
-        <td>${r.tanggal}<br><small>${linkNotaHtml}</small></td>
-        <td><b>${r.nama_agen}</b></td>
-        <td>${r.bayar_cash.toLocaleString('id-ID')}<br><span style="color:var(--dg);">${r.bayar_transfer.toLocaleString('id-ID')}</span></td>
-        <td><b>${r.sisa_bon_akhir.toLocaleString('id-ID')}</b></td>
-        <td class="text-[11px]" style="color:var(--ts)">${r.keterangan || '-'}</td>
-      </tr>`;
+      const escape = window.NewboardApp.escapeHtml;
+      const row = document.createElement('tr');
+      row.innerHTML = `<td>${escape(r.tanggal)}<br><small></small></td>
+        <td><b>${escape(r.nama_agen)}</b></td>
+        <td>${Number(r.bayar_cash || 0).toLocaleString('id-ID')}<br><span style="color:var(--dg);">${Number(r.bayar_transfer || 0).toLocaleString('id-ID')}</span></td>
+        <td><b>${Number(r.sisa_bon_akhir || 0).toLocaleString('id-ID')}</b></td>
+        <td class="text-[11px]" style="color:var(--ts)">${escape(r.keterangan || '-')}</td>`;
+      const ref = document.createElement(r.no_nota_referensi && r.no_nota_referensi !== 'NON-NOTA' ? 'button' : 'span');
+      ref.textContent = r.no_nota_referensi || '-';
+      if (ref.tagName === 'BUTTON') {
+        ref.type = 'button';
+        ref.className = 'nota-link';
+        ref.addEventListener('click', () => bukaStrukNota(r.no_nota_referensi));
+      }
+      row.querySelector('small').appendChild(ref);
+      tbody.appendChild(row);
     });
   }
 }
@@ -274,7 +280,12 @@ async function loadDataAgen() {
       const t = trx[0];
       const [y, m, d] = t.tanggal.split('-');
       const drvGabung = t.driver_2 ? `${t.driver_1} / ${t.driver_2}` : t.driver_1;
-      document.getElementById('txtNotaTerakhir').innerHTML = `<span class="nota-link" onclick="bukaStrukNota('${t.no_nota}')">${t.no_nota}</span>`;
+      const notaButton = document.createElement('button');
+      notaButton.type = 'button';
+      notaButton.className = 'nota-link';
+      notaButton.textContent = t.no_nota || '-';
+      notaButton.addEventListener('click', () => bukaStrukNota(t.no_nota));
+      document.getElementById('txtNotaTerakhir').replaceChildren(notaButton);
       document.getElementById('txtTglKirim').textContent = `${d}-${m}-${y}` || '-';
       document.getElementById('txtDriverKirim').textContent = drvGabung || '-';
     } else {
@@ -317,45 +328,33 @@ async function simpanPembayaran() {
   if (cash === 0 && trf === 0) return showToast('Nominal kosong', 'Isi pembayaran CASH atau TRANSFER.', 'var(--orange)');
 
   const bonLama = listAgen[ag] || 0;
-  const sisaAkhir = bonLama - cash - trf;
   const agentIds = Object.keys(listAgenIdMap).filter(id => listAgenIdMap[id] === ag);
   if (agentIds.length !== 1) return showToast('Agen tidak unik', 'Periksa data agen sebelum membayar.', 'var(--orange)');
   const saveGuard = window.NewboardApp.createWriteGuard();
-  const { checkedQuery, adjustStoreNumber } = window.NewboardApp;
   const btn = document.getElementById('btnSimpan');
   btn.disabled = true;
   btn.textContent = 'MEMPROSES...';
 
   try {
-    const nota = await checkedQuery(clientSupabase.from('transaksi_pengiriman').select('no_nota, id').eq('nama_agen', ag).eq('toko_id', profileTokoId).order('id', { ascending: false }).limit(1));
-    const noNotaRef = (nota && nota.length > 0) ? nota[0].no_nota : 'NON-NOTA';
-
-    const currentAgent = await checkedQuery(clientSupabase.from('agen').select('saldo_bon').eq('id', agentIds[0]).eq('toko_id', profileTokoId).maybeSingle());
-    if (!currentAgent || Number(currentAgent.saldo_bon || 0) !== Number(bonLama)) throw new Error('Saldo berubah. Muat ulang data.');
-    await saveGuard.write(clientSupabase.from('pembayaran_bon').insert([{
-      toko_id: profileTokoId,
-      no_kuitansi: 'KWT-' + Date.now().toString().slice(-6),
-      no_nota_referensi: noNotaRef,
-      tanggal: document.getElementById('tglBayar').value,
-      nama_agen: ag,
-      bon_sebelumnya: bonLama,
-      bayar_cash: cash,
-      bayar_transfer: trf,
-      sisa_bon_akhir: sisaAkhir,
-      keterangan: document.getElementById('inputKeterangan').value
-    }]));
-
-    await adjustStoreNumber(clientSupabase, saveGuard, 'agen', agentIds[0], profileTokoId, 'saldo_bon', -(cash + trf), bonLama);
-    if (nota && nota.length > 0) {
-      await saveGuard.write(clientSupabase.from('transaksi_pengiriman').update({ sisa_akhir: sisaAkhir }).eq('id', nota[0].id).eq('toko_id', profileTokoId));
-    }
+    const result = await saveGuard.write(clientSupabase.rpc('newboard_bayar_bon', {
+      p_agen_id: agentIds[0],
+      p_cash: cash,
+      p_transfer: trf,
+      p_tanggal: document.getElementById('tglBayar').value,
+      p_keterangan: document.getElementById('inputKeterangan').value,
+      p_kuitansi: 'KWT-' + crypto.randomUUID(),
+      p_saldo_terakhir: Number(bonLama)
+    }));
+    const noNotaRef = result.no_nota_referensi;
 
     showToast('Pembayaran tersimpan', `Nota Ref: ${noNotaRef}`, 'var(--mint)');
     resetForm();
     await initHalaman();
   } catch (e) {
-    showToast('Gagal menyimpan', saveGuard.failureMessage(e), 'var(--orange)');
-    btn.disabled = saveGuard.needsReview;
+    showToast('Gagal menyimpan', saveGuard.attempted
+      ? 'Status pembayaran perlu diperiksa. Muat ulang riwayat sebelum mengulang. ' + (e.message || '')
+      : (e.message || 'Pembayaran gagal.'), 'var(--orange)');
+    btn.disabled = saveGuard.attempted;
     btn.textContent = 'Simpan Pembayaran';
   }
 }

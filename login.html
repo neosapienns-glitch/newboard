@@ -133,10 +133,10 @@
         </div>
 
         <div id="register-store-code-group" class="hidden">
-          <label for="input-store-code" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Kode Toko Unik</label>
+          <label for="input-store-code" class="block text-[12px] font-medium mb-1.5" style="color:var(--tp)">Kode Undangan</label>
           <div class="input-wrap">
             <i data-lucide="key" class="w-4 h-4 absolute left-3.5" style="color:var(--ts)"></i>
-            <input id="input-store-code" type="text" class="input-field font-mono text-[13px]" placeholder="Salin kode dari Pengaturan Toko">
+            <input id="input-store-code" type="text" class="input-field font-mono text-[13px]" placeholder="Masukkan kode dari administrator" autocomplete="off">
           </div>
         </div>
 
@@ -390,8 +390,13 @@
       }
 
       let namaTokoBaru = null;
+      let inviteToken = null;
       if (regType === 'staff') {
-        throw new Error('Pendaftaran staf memerlukan undangan administrator. Hubungi pemilik toko.');
+        inviteToken = inputStoreCode.value.trim();
+        if (!/^[a-f0-9]{64}$/.test(inviteToken)) {
+          inputStoreCode.classList.add('has-error');
+          throw new Error('Masukkan kode undangan yang valid dari administrator.');
+        }
       } else {
         const namaToko = inputStoreName.value.trim();
         if (namaToko.length < 2) {
@@ -407,7 +412,8 @@
         options: {
           data: {
             nama_lengkap: nama,
-            nama_toko: namaTokoBaru
+            nama_toko: namaTokoBaru,
+            invite_token: inviteToken
           }
         }
       });

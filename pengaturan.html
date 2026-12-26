@@ -86,7 +86,7 @@
     <!-- TAB 1: PROFIL -->
     <div id="tabProfil" class="tab-content active space-y-4">
       <div class="rounded-2xl p-4 border border-[#d6ebe2]" style="background:#f5faf7">
-        <label class="block text-[11px] font-semibold uppercase mb-2" style="color:var(--dg)">🔑 Kode Toko Unik (Bagikan ke Karyawan untuk Daftar di Login)</label>
+        <label class="block text-[11px] font-semibold uppercase mb-2" style="color:var(--dg)">ID Toko</label>
         <div class="flex flex-wrap gap-2">
           <input type="text" id="inputKodeToko" readonly class="input-field pl-4 font-mono text-[13px] flex-1 bg-white">
           <button type="button" onclick="salinKodeToko()" class="btn px-4 py-2.5 text-[12px]" style="background:var(--dg);color:#fff">
@@ -148,6 +148,16 @@
 
     <!-- TAB 4: KARYAWAN -->
     <div id="tabKaryawan" class="tab-content space-y-4">
+      <section id="staffInvitePanel" hidden class="rounded-2xl p-4 border border-[#e6ede9]">
+        <h3 class="font-semibold mb-2">Undangan akun karyawan</h3>
+        <p class="text-[12px] mb-3">Buat kode sekali pakai untuk email karyawan. Kode berlaku 24 jam.</p>
+        <label for="staffInviteEmail" class="block text-[12px] mb-1">Email karyawan</label>
+        <input id="staffInviteEmail" type="email" class="input-field mb-2" autocomplete="email">
+        <button id="staffInviteButton" type="button" class="btn px-4 py-2" style="background:var(--dg);color:#fff">Buat Undangan</button>
+        <label id="staffInviteLabel" for="staffInviteToken" hidden class="text-[12px] mt-3">Kode untuk diberikan kepada karyawan</label>
+        <input id="staffInviteToken" hidden readonly class="input-field mt-2" autocomplete="off">
+        <p id="staffInviteStatus" role="status" class="text-[12px] mt-2"></p>
+      </section>
       <div class="rounded-2xl p-4 border border-[#e6ede9]" style="background:#f9fbfa">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
           <div class="sm:col-span-2">
@@ -291,11 +301,42 @@ function salinKodeToko() {
   showToast('Kode disalin', 'Kode toko unik berhasil disalin ke clipboard.', 'var(--mint)');
 }
 
+document.getElementById('staffInviteButton').addEventListener('click', async () => {
+  const email = document.getElementById('staffInviteEmail');
+  const button = document.getElementById('staffInviteButton');
+  const token = document.getElementById('staffInviteToken');
+  const status = document.getElementById('staffInviteStatus');
+  if (!email.value.trim() || !email.reportValidity() || !tokoIdGlobal) return;
+  button.disabled = true;
+  token.hidden = true;
+  document.getElementById('staffInviteLabel').hidden = true;
+  token.value = '';
+  try {
+    const { data, error } = await _supabase.rpc('newboard_create_staff_invite', {
+      p_email: email.value.trim(), p_toko_id: tokoIdGlobal
+    });
+    if (error) throw error;
+    token.value = data;
+    token.hidden = false;
+    document.getElementById('staffInviteLabel').hidden = false;
+    status.textContent = 'Undangan dibuat. Berikan kode ini secara pribadi kepada pemilik email tersebut.';
+    token.focus();
+    token.select();
+  } catch (error) {
+    status.textContent = 'Undangan gagal dibuat. ' + (error.message || '');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function verifikasiSesi() {
   const ctx = await requireAuthContext(_supabase);
   if (!ctx) return;
 
   tokoIdGlobal = ctx.profile?.toko_id || null;
+  if (['owner', 'admin', 'superadmin'].includes(String(ctx.profile?.role || '').toLowerCase())) {
+    document.getElementById('staffInvitePanel').hidden = false;
+  }
   document.getElementById('inputKodeToko').value = tokoIdGlobal || '';
   applyShellToDom(ctx.shell, doLogout);
 

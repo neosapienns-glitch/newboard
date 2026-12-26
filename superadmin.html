@@ -72,6 +72,15 @@
       </div>
     </form>
 
+    <section class="rounded-2xl p-4 border mb-4">
+      <h3 class="text-[14px] font-semibold mb-2">Undangan akun karyawan</h3>
+      <p class="text-[12px] mb-2">Kode sekali pakai berlaku 24 jam untuk email yang ditentukan.</p>
+      <label for="inviteEmail" class="block text-[12px] mb-1">Email karyawan</label>
+      <input id="inviteEmail" type="email" class="input-field mb-2" autocomplete="email">
+      <button id="inviteButton" type="button" class="btn px-4 py-2" style="background:var(--dg);color:#fff">Buat Undangan</button>
+      <input id="inviteToken" aria-label="Kode undangan" readonly hidden class="input-field mt-2">
+      <p id="inviteStatus" role="status" class="text-[12px] mt-2"></p>
+    </section>
     <h3 class="text-[14px] font-semibold mb-2">Menu yang Ditampilkan</h3>
     <div id="permissionsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4"></div>
     <button id="savePermissionsButton" type="button" class="btn px-5 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)">Simpan Pengaturan Menu</button>
@@ -161,6 +170,10 @@ async function loadStores() {
 
 async function selectStore(storeId) {
   clearMessage();
+  document.getElementById('inviteToken').value = '';
+  document.getElementById('inviteToken').hidden = true;
+  document.getElementById('inviteStatus').textContent = '';
+  document.getElementById('inviteEmail').value = '';
   selectedStore = stores.find((s) => s.id === storeId) || null;
   storePermissions = [];
   document.getElementById('storeSettings').hidden = true;
@@ -247,6 +260,33 @@ async function saveMenuPermissions() {
 }
 
 document.getElementById('editStoreForm').addEventListener('submit', (e) => saveStore(e).catch((err) => showMessage(err.message, 'error')));
+document.getElementById('inviteButton').addEventListener('click', async () => {
+  const email = document.getElementById('inviteEmail');
+  const button = document.getElementById('inviteButton');
+  const token = document.getElementById('inviteToken');
+  const status = document.getElementById('inviteStatus');
+  const storeId = selectedStore?.id;
+  if (!storeId || !email.value.trim() || !email.reportValidity()) return;
+  button.disabled = true;
+  token.value = '';
+  token.hidden = true;
+  try {
+    const { data, error } = await _supabase.rpc('newboard_create_staff_invite', {
+      p_email: email.value.trim(), p_toko_id: storeId
+    });
+    if (error) throw error;
+    if (selectedStore?.id !== storeId) return;
+    token.value = data;
+    token.hidden = false;
+    status.textContent = 'Berikan kode secara pribadi kepada pemilik email tersebut.';
+    token.focus();
+    token.select();
+  } catch (error) {
+    if (selectedStore?.id === storeId) status.textContent = 'Undangan gagal dibuat. ' + (error.message || '');
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById('savePermissionsButton').addEventListener('click', saveMenuPermissions);
 document.getElementById('searchStores').addEventListener('input', renderStores);
 document.getElementById('refreshButton').addEventListener('click', () => loadStores().catch((e) => showMessage(e.message, 'error')));

@@ -1,5 +1,11 @@
 # Roadmap NEWBOARD
 
+## Status terbaru
+
+Empat migrasi lanjutan telah diterapkan ke multidb. Keberadaan fungsi dan kebijakan dikonfirmasi melalui katalog. Frontend belum diterbitkan dan verifikasi alur bisnis masih diperlukan.
+
+Koneksi multidb sudah tersedia dan migrasi pengamanan RLS serta pembatas toko aktif telah diterapkan. Pembaruan undangan staf, pembayaran bon atomik, pembacaan menu dan pembatas peran masih berupa perubahan workspace beserta SQL yang belum diterapkan. Aplikasi belum siap dinyatakan siap produksi. Lihat [panduan kesiapan rilis](NEWBOARD-KESIAPAN-RILIS.md) untuk urutan penerapan, pemulihan dan pekerjaan tersisa. Catatan audit di bawah mencatat kondisi pada tahap sebelumnya.
+
 ## Dasar penilaian
 Audit statis workspace mencakup halaman HTML, skrip bersama, CSS dan SQL. Tidak ada akses terverifikasi ke database aktif, akun uji atau lingkungan deployment. Fitur di bawah adalah implementasi yang terlihat di kode, belum bukti keberhasilan operasional. Tidak ada migrasi atau deployment yang dijalankan.
 
