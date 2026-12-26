@@ -6,7 +6,6 @@
     <title>Manajemen Store</title>
     
     <!-- PENGATURAN PWA (STANDALONE) -->
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#1e272e">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,7 +30,6 @@
         .msg-error { background: #fed7d7; color: #c53030; border: 1px solid #feb2b2; }
         .msg-success { background: #c6f6d5; color: #22543d; border: 1px solid #9ae6b4; }
     </style>
-    <link rel="stylesheet" href="gloss.css">
 </head>
 <body>
 
@@ -124,85 +122,20 @@
         if (!namaToko || !namaLengkap || !email || !password) {
             return tampilkanPesan("Semua kolom bertanda wajib harus diisi!", "error");
         }
-
-        let tahapRegistrasi = "pembuatan toko";
         try {
-            const customTokoId = "TOKO-" + Math.floor(10000 + Math.random() * 90000);
-            const { data: dataToko, error: errToko } = await _supabase.from('toko')
-                .insert([{ id: customTokoId, nama_toko: namaToko, alamat: alamatToko }])
-                .select()
-                .single();
-
-            if (errToko) throw errToko;
-            const idTokoBaru = dataToko.id;
-
-            tahapRegistrasi = "pembuatan akun Auth";
-            const { data: dataAuth, error: errAuth } = await _supabase.auth.signUp({
-                email,
-                password,
-                options: {
-                    data: {
-                        nama_lengkap: namaLengkap,
-                        toko_id: idTokoBaru
-                    }
-                }
+            // Toko dan profil dibuat oleh trigger Auth dengan ID yang dibuat server.
+            const { data, error } = await _supabase.auth.signUp({
+                email, password,
+                options: { data: { nama_lengkap: namaLengkap, nama_toko: namaToko, alamat_toko: alamatToko } }
             });
-            if (errAuth) {
-                const { error: cleanupError } = await _supabase
-                    .from('toko')
-                    .delete()
-                    .eq('id', idTokoBaru);
-                if (cleanupError) {
-                    console.error("Toko kosong gagal dibersihkan setelah pembuatan akun gagal:", cleanupError);
-                }
-                throw Object.assign(new Error(errAuth.message), {
-                    code: errAuth.code,
-                    details: errAuth.details,
-                    hint: errAuth.hint,
-                    cleanupError
-                });
+            if (error) throw error;
+            if (!data?.user || (Array.isArray(data.user.identities) && !data.user.identities.length)) {
+                throw new Error("Akun baru tidak tersedia. Silakan masuk atau hubungi administrator.");
             }
-            if (!dataAuth.user) throw new Error("Registrasi gagal. Cek format email Anda.");
-
-            if (Array.isArray(dataAuth.user.identities) && dataAuth.user.identities.length === 0) {
-                const { error: cleanupError } = await _supabase
-                    .from('toko')
-                    .delete()
-                    .eq('id', idTokoBaru);
-                if (cleanupError) {
-                    console.error("Toko kosong gagal dibersihkan setelah email terdeteksi sudah terdaftar:", cleanupError);
-                }
-                throw new Error(
-                    cleanupError
-                        ? "Email sudah terdaftar. Silakan masuk menggunakan akun tersebut. Toko kosong dari percobaan ini belum terhapus; minta superadmin memeriksanya."
-                        : "Email sudah terdaftar. Silakan masuk menggunakan akun tersebut."
-                );
-            }
-
-            tahapRegistrasi = "penyimpanan profil";
-            const { error: errProfile } = await _supabase.from('profiles').upsert({
-                id: dataAuth.user.id,
-                toko_id: idTokoBaru,
-                nama_lengkap: namaLengkap,
-                role: 'admin'
-            }, { onConflict: 'id' });
-
-            if (errProfile) throw errProfile;
-
-            tampilkanPesan("✅ Pendaftaran Berhasil! Silakan beralih ke menu login.", "success");
+            tampilkanPesan(data.session ? "Pendaftaran berhasil. Silakan beralih ke login." : "Periksa email untuk verifikasi akun.", "success");
             setTimeout(() => tukarForm(false), 2000);
-        } catch (e) {
-            console.error("Registrasi toko gagal:", e);
-            const kodeError = e.code ? ` (kode: ${e.code})` : "";
-            const petunjuk = tahapRegistrasi === "pembuatan akun Auth"
-                ? " Akun gagal dibuat oleh Supabase sebelum profil disimpan. Periksa Authentication > Logs dan Database > Logs untuk pesan trigger auth.users."
-                : "";
-            const detail = e.details ? ` Detail: ${e.details}` : "";
-            const hint = e.hint ? ` Petunjuk Supabase: ${e.hint}` : "";
-            const cleanup = e.cleanupError
-                ? ` Data toko percobaan juga gagal dibersihkan: ${e.cleanupError.message}`
-                : "";
-            tampilkanPesan(`❌ Registrasi gagal pada tahap ${tahapRegistrasi}: ${e.message}${kodeError}.${detail}${hint}${petunjuk}${cleanup}`, "error");
+        } catch (error) {
+            tampilkanPesan("Pendaftaran gagal: " + (error.message || "Silakan coba lagi."), "error");
         }
     }
 

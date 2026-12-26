@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Super Admin - Kontrol Fitur Toko</title>
         <!-- PENGATURAN PWA (STANDALONE) -->
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f1f2f6">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,16 +16,16 @@
     <!-- Supabase CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-gray-100 min-h-screen p-6">
+<body class="bg-gray-100 min-h-screen p-6" style="visibility:hidden">
 
     <!-- PANEL 1: KONTROL HALAMAN TOKO -->
     <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-md overflow-hidden mb-8">
-        <!-- Header dengan Link ke indek.html -->
+        <!-- Kembali ke dashboard -->
         <div class="bg-gray-900 text-white px-6 py-4 flex justify-between items-center">
             <h1 class="font-bold text-lg"><i class="fa-solid fa-sliders mr-2"></i> Panel Super Admin: Kontrol Halaman Toko</h1>
-            <a href="indek.html" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg transition flex items-center space-x-1.5">
+            <a href="dashboard.html" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg transition flex items-center space-x-1.5">
                 <i class="fa-solid fa-arrow-left"></i>
-                <span>Kembali ke indek.html</span>
+                <span>Kembali ke Dashboard</span>
             </a>
         </div>
 
@@ -84,8 +83,8 @@
                         <option value="barang.html">📦 Master Barang</option>
                         <option value="pos_kasir.html">🛒 POS Kasir</option>
                         <option value="stok_masuk.html">📥 Stok Masuk</option>
-                        <option value="stok_keluar.html">📤 Stok Keluar Bahan</option>
-                        <option value="payroll.html">💵 Payroll & Produksi</option>
+                        <option value="stok_keluar.html" disabled>📤 Stok Keluar Bahan · Belum tersedia</option>
+                        <option value="payroll.html" disabled>💵 Payroll & Produksi · Belum tersedia</option>
                     </select>
                 </div>
             </div>
@@ -97,6 +96,7 @@
         </div>
     </div>
 
+    <script src="assets/app.js"></script>
     <script>
         // Konfigurasi Supabase
         const SUPABASE_URL = 'https://brxwhppefkycvghjqklh.supabase.co';
@@ -113,9 +113,23 @@
             { id: 'payroll', name: 'Payroll / Gaji (payroll.html)' }
         ];
 
+        let accessVerified = false;
         window.onload = async function() {
-            await fetchTokoList();
-            await muatDaftarUser(); // Memuat data user untuk Panel 2
+            try {
+                const profile = await window.NewboardApp.getSuperadminProfile(supabaseClient);
+                if (!profile) {
+                    document.body.style.visibility = 'visible';
+                    window.NewboardApp.showAccessBlocked('Akses panel memerlukan akun superadmin.', supabaseClient);
+                    return;
+                }
+                accessVerified = true;
+                document.body.style.visibility = 'visible';
+                await fetchTokoList();
+                await muatDaftarUser();
+            } catch (error) {
+                document.body.style.visibility = 'visible';
+                window.NewboardApp.showAccessBlocked('Panel tidak dapat diverifikasi. Silakan coba lagi.', supabaseClient);
+            }
         };
 
         /* =========================================
@@ -123,6 +137,7 @@
            ========================================= */
         
         async function fetchTokoList() {
+            if (!accessVerified) return;
             const select = document.getElementById('select-toko');
             const { data, error } = await supabaseClient.from('toko').select('id, nama_toko');
             
@@ -145,14 +160,20 @@
         }
 
         async function loadPermissions() {
+            if (!accessVerified) return;
             const tokoId = document.getElementById('select-toko').value;
             const tbody = document.getElementById('list-opsional');
             tbody.innerHTML = `<tr><td colspan="2" class="p-4 text-center text-gray-400">Memuat data...</td></tr>`;
 
-            const { data: perms } = await supabaseClient
+            const { data: perms, error } = await supabaseClient
                 .from('store_page_permissions')
                 .select('page_id, is_active')
                 .eq('store_id', tokoId);
+            if (document.getElementById('select-toko').value !== tokoId) return;
+            if (error) {
+                tbody.textContent = 'Izin halaman gagal dimuat. Pilih toko kembali untuk mencoba lagi.';
+                return;
+            }
 
             let activeMap = {};
             if (perms) {
@@ -175,17 +196,22 @@
         }
 
         async function togglePermission(checkbox) {
+            if (!accessVerified) { checkbox.checked = !checkbox.checked; return; }
             const tokoId = document.getElementById('select-toko').value;
             const pageId = checkbox.value;
             const isActive = checkbox.checked;
 
-            const { error } = await supabaseClient
-                .from('store_page_permissions')
-                .upsert({ store_id: tokoId, page_id: pageId, is_active: isActive }, { onConflict: 'store_id, page_id' });
-
-            if (error) {
+            checkbox.disabled = true;
+            try {
+                const { error } = await supabaseClient
+                    .from('store_page_permissions')
+                    .upsert({ store_id: tokoId, page_id: pageId, is_active: isActive }, { onConflict: 'store_id, page_id' });
+                if (error) throw error;
+            } catch (error) {
                 alert('Gagal menyimpan perubahan: ' + error.message);
-                checkbox.checked = !isActive; 
+                checkbox.checked = !isActive;
+            } finally {
+                checkbox.disabled = false;
             }
         }
 
@@ -194,6 +220,7 @@
            ========================================= */
 
         async function muatDaftarUser() {
+            if (!accessVerified) return;
             try {
                 // Ambil id, nama, dan pengaturan landing page saat ini dari tabel profiles
                 const { data: profiles, error } = await supabaseClient
@@ -231,11 +258,17 @@
         }
 
         async function simpanLandingPage(btn) {
+            if (!accessVerified) return;
             const userId = document.getElementById('saUserList').value;
             const landingPage = document.getElementById('saLandingPage').value;
 
             if (!userId) {
                 alert("Silakan pilih akun user terlebih dahulu!");
+                return;
+            }
+            const allowedPages = ['dashboard.html', 'barang.html', 'pos_kasir.html', 'stok_masuk.html'];
+            if (!allowedPages.includes(landingPage)) {
+                alert('Halaman utama belum tersedia. Pilih halaman yang tersedia.');
                 return;
             }
 

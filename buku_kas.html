@@ -102,14 +102,14 @@
   <div class="card p-5">
     <h3 class="font-semibold mb-2">Pintasan Keuangan</h3>
     <div class="space-y-1">
-      <a href="payroll.html" class="notif flex items-center gap-3">
+      <div aria-disabled="true" class="notif flex items-center gap-3 opacity-60">
         <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="wallet" class="w-4 h-4"></i></div>
         <div class="flex-1 min-w-0">
           <div class="text-[13px] font-medium truncate">Payroll &amp; Produksi</div>
-          <div class="text-[11px] truncate" style="color:var(--ts)">Upah, kasbon &amp; cetak slip gaji</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Belum tersedia</div>
         </div>
         <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
-      </a>
+      </div>
       <a href="kontrol_bon_supplier.html" class="notif flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--beige);color:var(--dg)"><i data-lucide="receipt" class="w-4 h-4"></i></div>
         <div class="flex-1 min-w-0">
@@ -160,7 +160,7 @@
       </div>
       <div class="flex gap-2.5 pt-2">
         <button type="button" class="btn flex-1 py-2.5 text-[13px]" style="background:#eef2f0;color:var(--tp)" onclick="document.getElementById('modalKasManual').classList.add('hidden')">Batal</button>
-        <button type="button" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)" onclick="simpanKasManual()">Simpan Data</button>
+        <button type="button" class="btn flex-1 py-2.5 text-[13px]" style="background:var(--orange);color:var(--dg)" onclick="simpanKasManual(this)">Simpan Data</button>
       </div>
     </div>
   </div>
@@ -236,6 +236,10 @@ async function muatSemuaDataKas() {
     _supabase.from('pembelian_header').select('*').eq('toko_id', toko_id),
     _supabase.from('transaksi_pengiriman').select('*').eq('toko_id', toko_id)
   ]);
+  if ([resKas, resStok, resSales].some(result => result.error)) {
+    window.NewboardApp.showDataWarning('Data buku kas gagal dimuat lengkap. Muat ulang sebelum menggunakan saldo.');
+    return;
+  }
   dbKasManual = resKas.data || [];
   dbStokMasuk = resStok.data || [];
   dbSalesPos = resSales.data || [];
@@ -249,7 +253,8 @@ function bukaModalKasManual() {
   document.getElementById('modalKasManual').classList.remove('hidden');
 }
 
-async function simpanKasManual() {
+async function simpanKasManual(button) {
+  if (button.disabled) return;
   const jenis = document.getElementById('inJenisKas').value;
   const tanggal = document.getElementById('inTanggalKas').value;
   const jumlah = Number(document.getElementById('inJumlahKas').value) || 0;
@@ -259,15 +264,18 @@ async function simpanKasManual() {
     return showToast('Data belum lengkap', 'Lengkapi tanggal, nominal (> 0), dan keterangan.', 'var(--orange)');
   }
 
-  const { error } = await _supabase.from('kas_manual').insert([{
-    toko_id, tanggal: new Date(tanggal).toISOString(), jenis, jumlah, keterangan, kategori_kas: activeTabKas
-  }]);
-
-  if (error) showToast('Gagal menyimpan', error.message, 'var(--orange)');
-  else {
+  button.disabled = true;
+  try {
+    await window.NewboardApp.checkedQuery(_supabase.from('kas_manual').insert([{
+      toko_id, tanggal: new Date(tanggal).toISOString(), jenis, jumlah, keterangan, kategori_kas: activeTabKas
+    }]));
     document.getElementById('modalKasManual').classList.add('hidden');
     await muatSemuaDataKas();
     showToast('Kas dicatat', `${jenis === 'MASUK' ? 'Pemasukan' : 'Pengeluaran'} ${formatRp(jumlah)} tersimpan.`, 'var(--mint)');
+  } catch (error) {
+    showToast('Periksa penyimpanan kas', error.message, 'var(--orange)');
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -387,8 +395,8 @@ function renderBukuKas() {
 
 async function hapusKasManual(id) {
   if (!confirm('Yakin ingin menghapus catatan kas manual ini?')) return;
-  const { error } = await _supabase.from('kas_manual').delete().eq('id', id);
-  if (error) showToast('Gagal menghapus', error.message, 'var(--orange)');
+  const { data, error } = await _supabase.from('kas_manual').delete().eq('id', id).eq('toko_id', toko_id).select('id').maybeSingle();
+  if (error || !data) showToast('Gagal menghapus', error?.message || 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   else {
     await muatSemuaDataKas();
     showToast('Catatan dihapus', 'Data kas diperbarui.', 'var(--mint)');

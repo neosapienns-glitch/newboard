@@ -80,7 +80,7 @@
 
 <script src="assets/app.js"></script>
 <script>
-const { createSupabaseClient, mountWorkspaceShell, logoutSupabase, applyShellToDom, escapeHtml } = window.NewboardApp;
+const { createSupabaseClient, mountWorkspaceShell, logoutSupabase, applyShellToDom, escapeHtml, getSuperadminProfile } = window.NewboardApp;
 const _supabase = createSupabaseClient();
 const doLogout = () => logoutSupabase(_supabase);
 mountWorkspaceShell({ activeKey: 'superadmin', pageBadge: 'Superadmin', pageSubtitle: 'Manajemen toko & hak akses menu', onLogout: doLogout });
@@ -112,15 +112,9 @@ function showMessage(text, type) {
   el.style.color = type === 'error' ? '#9a3b1b' : 'var(--dg)';
 }
 function clearMessage() { document.getElementById('message').classList.add('hidden'); }
-function isSuperadmin(profile) { return (profile.role || '').toLowerCase() === 'superadmin'; }
-
 async function verifyAccess() {
-  const { data: sessionData, error: sessionError } = await _supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  if (!sessionData.session) { window.location.replace('index.html'); return false; }
-  const { data: profile, error: profileError } = await _supabase.from('profiles').select('role, nama_lengkap').eq('id', sessionData.session.user.id).single();
-  if (profileError) throw profileError;
-  if (!isSuperadmin(profile)) { window.location.replace('dashboard.html'); return false; }
+  const profile = await getSuperadminProfile(_supabase);
+  if (!profile) { window.location.replace('index.html'); return false; }
   applyShellToDom({ storeName: 'Panel Superadmin', storeAddr: 'Kontrol Multi-Toko', userName: profile.nama_lengkap || 'Superadmin', userRole: 'Superadmin' }, doLogout);
   return true;
 }
@@ -168,10 +162,14 @@ async function loadStores() {
 async function selectStore(storeId) {
   clearMessage();
   selectedStore = stores.find((s) => s.id === storeId) || null;
+  storePermissions = [];
+  document.getElementById('storeSettings').hidden = true;
   if (!selectedStore) return;
   const { data, error } = await _supabase.from('store_page_permissions').select('page_id, is_active').eq('store_id', storeId);
+  if (selectedStore?.id !== storeId) return;
   if (error) { showMessage(`Gagal memuat menu: ${error.message}`, 'error'); return; }
   storePermissions = data || [];
+  document.getElementById('savePermissionsButton').disabled = false;
   renderSelectedStore();
   renderStores();
 }
@@ -223,27 +221,28 @@ async function saveStore(event) {
 
 async function saveMenuPermissions() {
   if (!selectedStore) return;
+  const storeId = selectedStore.id;
+  const savedPermissions = [...storePermissions];
+  const guard = window.NewboardApp.createWriteGuard();
   const button = document.getElementById('savePermissionsButton');
   button.disabled = true;
   try {
     for (const checkbox of document.querySelectorAll('#permissionsGrid input[type=checkbox]')) {
       const menu = menuItems.find((i) => i.id === checkbox.dataset.pageId);
       const ids = [menu.id, ...(menu.aliases || [])].map((id) => id.toLowerCase());
-      const existingIds = [...new Set(storePermissions.map((r) => String(r.page_id).toLowerCase()).filter((id) => ids.includes(id)))];
+      const existingIds = [...new Set(savedPermissions.map((r) => String(r.page_id).toLowerCase()).filter((id) => ids.includes(id)))];
       if (existingIds.length) {
-        const { error } = await _supabase.from('store_page_permissions').update({ is_active: checkbox.checked }).eq('store_id', selectedStore.id).in('page_id', existingIds);
-        if (error) throw error;
+        await guard.write(_supabase.from('store_page_permissions').update({ is_active: checkbox.checked }).eq('store_id', storeId).in('page_id', existingIds));
       } else {
-        const { error } = await _supabase.from('store_page_permissions').insert({ store_id: selectedStore.id, page_id: menu.id, is_active: checkbox.checked });
-        if (error) throw error;
+        await guard.write(_supabase.from('store_page_permissions').insert({ store_id: storeId, page_id: menu.id, is_active: checkbox.checked }));
       }
     }
     showMessage('Pengaturan menu berhasil disimpan.', 'success');
-    await selectStore(selectedStore.id);
+    if (selectedStore?.id === storeId) await selectStore(storeId);
   } catch (e) {
-    showMessage(`Gagal menyimpan menu: ${e.message}`, 'error');
+    showMessage(guard.failureMessage(e), 'error');
   } finally {
-    button.disabled = false;
+    button.disabled = guard.needsReview;
   }
 }
 

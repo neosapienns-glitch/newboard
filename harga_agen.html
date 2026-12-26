@@ -698,7 +698,8 @@ async function simpanHarga() {
     let res;
     if (editId) {
       delete payload.id;
-      res = await _supabase.from('harga_agen').update(payload).eq('id', editId);
+      res = await _supabase.from('harga_agen').update(payload).eq('id', editId).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+      if (!res.error && !res.data) throw new Error('Harga tidak ditemukan atau akses ditolak.');
     } else {
       res = await _supabase.from('harga_agen').insert([payload]);
     }
@@ -724,7 +725,8 @@ async function simpanHarga() {
 
 async function hapusHarga(id) {
   if (!confirm('Hapus pengaturan harga ini?')) return;
-  await _supabase.from('harga_agen').delete().eq('id', id);
+  const { data, error } = await _supabase.from('harga_agen').delete().eq('id', id).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+  if (error || !data) return showToast('Harga tidak dihapus', error?.message || 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   await muatHarga();
   showToast('Harga dihapus', 'Pengaturan tarif khusus dihapus.', 'var(--mint)');
 }

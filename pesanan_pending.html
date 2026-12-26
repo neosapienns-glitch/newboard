@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pesanan Pending — PosApp</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  .pending-entry-head, .pending-entry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) 90px 74px 34px;
+    align-items: center;
+    gap: 8px;
+  }
+  .pending-entry-head {
+    padding: 8px 10px;
+    background: var(--soft);
+    color: var(--dg);
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .pending-entry-row {
+    padding: 9px 4px;
+    border-bottom: 1px solid #eef2f0;
+  }
+  .pending-entry-row select, .pending-entry-row input {
+    min-width: 0;
+    width: 100%;
+    height: 38px;
+    padding: 6px 9px;
+    border: 1.5px solid #e4ece7;
+    border-radius: 10px;
+    background: #f9fbfa;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .entry-price-line {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .entry-price-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: var(--soft);
+    color: var(--dg);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .entry-price {
+    width: 110px !important;
+    height: 28px !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: right;
+    padding: 2px 4px !important;
+  }
+  .entry-remove {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 999px;
+    background: #fdf0ea;
+    color: #9a3b1b;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<aside id="app-sidebar" class="sidebar"></aside>
+<header id="app-topbar" class="layout-single mb-[18px]"></header>
+
+<div id="app-workspace" class="layout">
+<main class="col">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="relative z-10 max-w-lg">
+      <div class="flex items-center gap-2 mb-2">
+        <span id="pendingWorkflowBadge" class="glass rounded-full px-3 py-1 text-[11px] font-medium" style="color:var(--mint)">Pengambilan Barang Luar POS</span>
+        <a id="backDashboardLink" href="dashboard.html" class="glass rounded-full px-3 py-1 text-[11px] font-medium inline-flex items-center gap-1 text-white hover:brightness-110 transition">
+          <i data-lucide="arrow-left" class="w-3 h-3"></i> Kembali ke Dashboard
+        </a>
+      </div>
+      <h1 class="text-[24px] sm:text-[26px] leading-tight font-semibold">
+        Input <span style="color:var(--orange)">Pesanan Pending</span>
+      </h1>
+      <p class="text-[12px] mt-1.5 mb-3" style="color:#b8d1c7">
+        <span id="pendingWorkflowDescription">Catat pesanan kirim agen, kirim struk sementara via WhatsApp, lalu tarik di POS Kasir.</span>
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <a href="pos_kasir.html" class="btn text-[12px] px-4 py-2" style="background:var(--orange);color:var(--dg)">
+          <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> Buka POS Kasir
+        </a>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex flex-col items-end gap-2">
+      <div class="glass rounded-[20px] px-4 py-3 text-right min-w-[200px]">
+        <div class="text-[11px]" style="color:#b8d1c7">Menunggu Diproses POS</div>
+        <div class="text-[22px] font-semibold text-white mt-0.5"><span id="hero-pending-total">0</span> Pesanan</div>
+        <div class="text-[11px] mt-0.5" style="color:var(--mint)" id="hero-pending-rp">Rp 0</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FORM INPUT PESANAN PENDING -->
+  <section class="card p-5 sm:p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-[16px] font-semibold">Pesanan Pengambilan Barang</h2>
+        <p class="text-[11px]" style="color:var(--ts)">Harga otomatis menarik tarif khusus agen yang dipilih</p>
+      </div>
+      <span class="badge-pill badge-soft">Auto WhatsApp</span>
+    </div>
+
+    <div class="mb-4">
+      <label for="selectAgenPending" class="block text-[12px] font-medium mb-1">Nama Agen *</label>
+      <select id="selectAgenPending" class="input-field pl-4" onchange="onPendingAgentChange()">
+        <option value="">Memuat daftar agen...</option>
+      </select>
+    </div>
+
+    <div class="pending-entry-head"><span>Nama Barang</span><span>Satuan</span><span>Qty</span><span>#</span></div>
+    <div id="pendingEntryRows"></div>
+
+    <button type="button" onclick="addPendingEntryRow()" class="btn w-full py-2.5 text-[12px] mt-3 border border-dashed border-[#0D2B24]" style="background:var(--soft);color:var(--dg)">
+      + Tambah Barang
+    </button>
+
+    <div class="flex justify-between items-center rounded-2xl px-4 py-3 mt-4 font-bold text-[15px]" style="background:var(--soft);color:var(--dg)">
+      <span>TOTAL PESANAN</span>
+      <span id="pendingGrandTotal">Rp 0</span>
+    </div>
+
+    <div id="pendingFormMessage" class="hidden mt-3 rounded-2xl px-4 py-3 text-[12px] font-semibold" role="status"></div>
+
+    <div class="flex flex-wrap justify-end gap-2 mt-4">
+      <button id="sendReceiptButton" type="button" style="display:none;background:var(--mint);color:var(--dg)" class="btn px-4 py-2.5 text-[12px]" onclick="sendPendingReceipt()">
+        BUKA STRUK DI WHATSAPP
+      </button>
+      <button id="savePendingButton" type="button" class="btn px-6 py-2.5 text-[13px]" style="background:var(--dg);color:#fff" onclick="savePendingOrder()">
+        <i data-lucide="save" class="w-4 h-4"></i>
+        <span>Simpan Pesanan</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- DAFTAR PESANAN MENUNGGU POS -->
+  <section class="card p-5 sm:p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-[16px] font-semibold">Pesanan Menunggu POS</h2>
+        <p class="text-[11px]" style="color:var(--ts)">Otomatis terhapus setelah ditarik dan diselesaikan kasir POS</p>
+      </div>
+      <button type="button" onclick="loadPendingOrders()" class="btn px-3.5 py-1.5 text-[12px]" style="background:#eef2f0;color:var(--tp)">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Muat Ulang
+      </button>
+    </div>
+    <div id="pendingList" class="space-y-3">
+      <div class="text-center py-6 text-[13px]" style="color:var(--ts)">⏳ Memuat daftar pesanan...</div>
+    </div>
+  </section>
+
+</main>
+
+<!-- RIGHT COLUMN -->
+<aside class="col">
+  <div class="card p-5">
+    <h3 class="font-semibold mb-3">Ringkasan Antrean</h3>
+    <div class="space-y-2 text-[12px]">
+      <div class="flex justify-between py-1.5 border-b border-[#eef2f0]"><span style="color:var(--ts)">Jumlah Pesanan</span><span class="font-semibold" id="aside-pending-cnt">0</span></div>
+      <div class="flex justify-between py-1.5"><span style="color:var(--ts)">Estimasi Nilai</span><span class="font-semibold" style="color:var(--dg)" id="aside-pending-val">Rp 0</span></div>
+    </div>
+  </div>
+
+  <div class="card p-5">
+    <h3 class="font-semibold mb-2">Pintasan Terkait</h3>
+    <div class="space-y-1">
+      <a href="pos_kasir.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--mint);color:var(--dg)"><i data-lucide="shopping-cart" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Tarik di POS Kasir</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Gabungkan pesanan ke nota resmi</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+      <a href="harga_agen.html" class="notif flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl grid place-items-center flex-shrink-0" style="background:var(--soft);color:var(--dg)"><i data-lucide="tags" class="w-4 h-4"></i></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[13px] font-medium truncate">Harga Khusus Agen</div>
+          <div class="text-[11px] truncate" style="color:var(--ts)">Cek tarif per agen &amp; satuan</div>
+        </div>
+        <i data-lucide="chevron-right" class="w-4 h-4" style="color:var(--ts)"></i>
+      </a>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+const {
+  createSupabaseClient,
+  mountWorkspaceShell,
+  requireAuthContext,
+  logoutSupabase,
+  applyShellToDom,
+  escapeHtml
+} = window.NewboardApp;
+
+const _supabase = createSupabaseClient();
+const doLogout = () => logoutSupabase(_supabase);
+mountWorkspaceShell({
+  activeKey: 'pesanan_pending',
+  pageBadge: 'Pesanan Pending',
+  pageSubtitle: 'Catat pengambilan barang luar POS & antrean faktur',
+  onLogout: doLogout
+});
+
+let tokoIdGlobal = null;
+let namaKaryawanGlobal = '';
+let pendingWorkflowType = 'kirim_agen';
+let listAgenPending = [];
+let listBarangPending = [];
+let listHargaPending = [];
+let pesananTerakhir = null;
+let namaTokoPending = 'PosApp';
+
+function formatTanggal(value) {
+  if (!value) return 'Waktu tidak tersedia';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('id-ID');
+}
+function parseItems(value) {
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return null; }
+  }
+  return Array.isArray(value) ? value : null;
+}
+function formatRupiah(value) { return `Rp ${Number(value || 0).toLocaleString('id-ID')}`; }
+function parseRupiah(value) { return Number(String(value || '').replace(/\D/g, '')) || 0; }
+function formatHargaInput(input) {
+  const value = parseRupiah(input.value);
+  input.value = value ? value.toLocaleString('id-ID') : '';
+}
+function buatIdPesananPending() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `pending-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+function showPendingMessage(message, type) {
+  const el = document.getElementById('pendingFormMessage');
+  el.textContent = message;
+  el.classList.remove('hidden');
+  if (type === 'error') {
+    el.style.background = '#fdf0ea';
+    el.style.color = '#9a3b1b';
+  } else {
+    el.style.background = 'var(--soft)';
+    el.style.color = 'var(--dg)';
+  }
+}
+function quantityToBase(item, qty, unit) {
+  const kind = String(item?.satuan_jenis || 'pcs').toLowerCase();
+  const packs = Number(item?.isi_pack) || 1;
+  const pieces = Number(item?.isi_pcs) || 1;
+  if (kind === 'kg') return qty;
+  if (kind === 'lembar') return unit === 'Bal' ? qty * pieces : unit === 'Pack' ? qty * pieces : qty;
+  if (unit === 'Bal') return qty * packs * pieces;
+  if (unit === 'Pack') return qty * pieces;
+  return qty;
+}
+function getPendingPrice(agentId, product, unit) {
+  const custom = listHargaPending.find((row) => String(row.agen_id) === String(agentId) && String(row.barang_id) === String(product.id));
+  const customPrice = custom ? Number(unit === 'Bal' ? custom.harga_bal : unit === 'Pack' ? custom.harga_pack : custom.harga_pcs) || 0 : 0;
+  if (customPrice > 0) return customPrice;
+  if (unit === 'Bal') return Number(product.harga_jual_bal) || Number(product.harga_jual_dasar) || 0;
+  if (unit === 'Pack') return Number(product.harga_jual_pack) || 0;
+  return Number(product.harga_jual_pcs) || 0;
+}
+function onPendingAgentChange() {
+  document.querySelectorAll('.pending-entry-row').forEach(updatePendingRowPrice);
+  updatePendingTotals();
+}
+function updatePendingRowPrice(row) {
+  const agentId = document.getElementById('selectAgenPending').value;
+  const product = listBarangPending.find((item) => String(item.id) === row.querySelector('.entry-product').value);
+  const price = row.querySelector('.entry-price');
+  if (!product) {
+    price.value = '';
+  } else {
+    const amount = getPendingPrice(agentId, product, row.querySelector('.entry-unit').value);
+    price.value = amount ? amount.toLocaleString('id-ID') : '';
+  }
+  updatePendingTotals();
+}
+function updatePendingTotals() {
+  let total = 0;
+  document.querySelectorAll('.pending-entry-row').forEach((row) => {
+    const qty = Number(row.querySelector('.entry-qty').value) || 0;
+    const price = parseRupiah(row.querySelector('.entry-price').value);
+    const subtotal = qty * price;
+    row.querySelector('.entry-line-total').textContent = `Jumlah: ${formatRupiah(subtotal)}`;
+    total += subtotal;
+  });
+  document.getElementById('pendingGrandTotal').textContent = formatRupiah(total);
+}
+function addPendingEntryRow() {
+  const row = document.createElement('div');
+  row.className = 'pending-entry-row';
+  const product = document.createElement('select');
+  product.className = 'entry-product';
+  product.add(new Option(listBarangPending.length ? 'Pilih barang' : 'Barang jadi tidak tersedia', ''));
+  listBarangPending.forEach((item) => product.add(new Option(item.nama_barang, item.id)));
+  product.addEventListener('change', () => updatePendingRowPrice(row));
+
+  const unit = document.createElement('select');
+  unit.className = 'entry-unit';
+  [['Bal', 'Bal'], ['Pack', 'Pack'], ['Pcs', 'Pcs']].forEach(([l, v]) => unit.add(new Option(l, v)));
+  unit.addEventListener('change', () => updatePendingRowPrice(row));
+
+  const qty = document.createElement('input');
+  qty.className = 'entry-qty text-center';
+  qty.type = 'number';
+  qty.min = '1';
+  qty.step = '1';
+  qty.value = '1';
+  qty.addEventListener('input', updatePendingTotals);
+
+  const priceLine = document.createElement('div');
+  priceLine.className = 'entry-price-line';
+  const priceControl = document.createElement('label');
+  priceControl.className = 'entry-price-control';
+  const priceLabel = document.createElement('span');
+  priceLabel.textContent = 'Rp';
+  const price = document.createElement('input');
+  price.className = 'entry-price';
+  price.type = 'text';
+  price.inputMode = 'numeric';
+  price.placeholder = 'Harga satuan';
+  price.addEventListener('input', () => { formatHargaInput(price); updatePendingTotals(); });
+  priceControl.append(priceLabel, price);
+  const subtotal = document.createElement('span');
+  subtotal.className = 'entry-line-total text-[12px] font-medium';
+  subtotal.style.color = 'var(--ts)';
+  subtotal.textContent = 'Jumlah: Rp 0';
+  priceLine.append(priceControl, subtotal);
+
+  const remove = document.createElement('button');
+  remove.className = 'entry-remove';
+  remove.type = 'button';
+  remove.textContent = '×';
+  remove.addEventListener('click', () => {
+    row.remove();
+    if (!document.querySelector('.pending-entry-row')) addPendingEntryRow();
+    updatePendingTotals();
+  });
+  row.append(product, unit, qty, remove, priceLine);
+  document.getElementById('pendingEntryRows').append(row);
+  updatePendingTotals();
+}
+function renderPendingForm() {
+  const agentSelect = document.getElementById('selectAgenPending');
+  agentSelect.replaceChildren(new Option('-- PILIH AGEN --', ''));
+  listAgenPending.forEach((agent) => agentSelect.add(new Option(agent.nama_agen, agent.id)));
+  document.getElementById('pendingEntryRows').replaceChildren();
+  addPendingEntryRow();
+}
+async function savePendingOrder() {
+  const button = document.getElementById('savePendingButton');
+  if (button.disabled) return;
+  const agentId = document.getElementById('selectAgenPending').value;
+  const agent = listAgenPending.find((item) => String(item.id) === agentId);
+  if (!agent) return showPendingMessage('Pilih nama agen terlebih dahulu.', 'error');
+  const rows = [...document.querySelectorAll('.pending-entry-row')];
+  const items = [];
+  for (const row of rows) {
+    const productId = row.querySelector('.entry-product').value;
+    const qty = Number(row.querySelector('.entry-qty').value);
+    if (!productId && !qty) continue;
+    if (!productId) return showPendingMessage('Pilih barang untuk setiap baris yang diisi.', 'error');
+    if (!Number.isInteger(qty) || qty <= 0) return showPendingMessage('Qty setiap barang harus > 0.', 'error');
+    const product = listBarangPending.find((item) => String(item.id) === productId);
+    if (!product) return showPendingMessage('Barang yang dipilih tidak ditemukan.', 'error');
+    const unit = row.querySelector('.entry-unit').value;
+    const price = parseRupiah(row.querySelector('.entry-price').value);
+    if (price <= 0) return showPendingMessage(`Isi harga satuan untuk ${product.nama_barang}.`, 'error');
+    items.push({
+      id: product.id, nama: product.nama_barang, jenis: 'BELI', qty,
+      qty_base: quantityToBase(product, qty, unit), satuan: unit, harga: price,
+      total: qty * price, subtotal: qty * price, workflow_type: pendingWorkflowType
+    });
+  }
+  if (!items.length) return showPendingMessage('Tambahkan minimal satu barang ke pesanan.', 'error');
+
+  const pendingId = buatIdPesananPending();
+  button.disabled = true;
+  button.textContent = 'MENYIMPAN...';
+  let whatsappWindow = null;
+  try { whatsappWindow = window.open('about:blank', '_blank'); } catch { /* Gunakan tombol WhatsApp jika diblokir. */ }
+  let saved = false;
+  try {
+    const { error } = await _supabase.from('pesanan_pending').insert([{
+      id: pendingId, toko_id: tokoIdGlobal, nama_pelanggan: agent.nama_agen,
+      keranjang_json: items, nama_karyawan: namaKaryawanGlobal, created_at: new Date().toISOString()
+    }]);
+    if (error) throw error;
+    saved = true;
+    pesananTerakhir = {
+      id: pendingId, namaPelanggan: agent.nama_agen, items,
+      total: items.reduce((sum, item) => sum + item.total, 0), waktu: new Date()
+    };
+    document.getElementById('selectAgenPending').value = '';
+    renderPendingForm();
+    onPendingAgentChange();
+    const receiptUrl = buatUrlStrukWhatsApp(pesananTerakhir);
+    let whatsappOpened = false;
+    if (whatsappWindow && !whatsappWindow.closed) {
+      try { whatsappWindow.location.replace(receiptUrl); whatsappOpened = true; } catch { whatsappWindow.close(); }
+    }
+    document.getElementById('sendReceiptButton').style.display = whatsappOpened ? 'none' : 'inline-flex';
+    showPendingMessage(
+      whatsappOpened ? 'Pesanan tersimpan dan struk dibuka di WhatsApp.' : 'Pesanan tersimpan. Gunakan tombol WhatsApp di bawah.',
+      'success'
+    );
+    await loadPendingOrders();
+  } catch (error) {
+    if (saved) {
+      document.getElementById('selectAgenPending').value = '';
+      renderPendingForm();
+      onPendingAgentChange();
+      showPendingMessage('Pesanan sudah tersimpan. Muat ulang daftar jika belum terlihat.', 'error');
+    } else {
+      if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
+      showPendingMessage(`Penyimpanan gagal atau belum terkonfirmasi. Periksa daftar sebelum mengulang. ${error.message || error}`, 'error');
+    }
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Simpan Pesanan</span>';
+    lucide.createIcons();
+  }
+}
+function buatUrlStrukWhatsApp(order) {
+  const lines = [
+    `*${namaTokoPending.toUpperCase()}*`, '*STRUK SEMENTARA PENGAMBILAN BARANG*',
+    `Agen: ${order.namaPelanggan}`, `Dicatat oleh: ${namaKaryawanGlobal}`, `Waktu: ${formatTanggal(order.waktu.toISOString())}`, '',
+    ...order.items.map((i) => `- ${i.nama} — ${i.qty} ${i.satuan} x ${formatRupiah(i.harga)} = ${formatRupiah(i.total)}`),
+    '', `*TOTAL SEMENTARA: ${formatRupiah(order.total)}*`, '',
+    'Catatan: Ini struk sementara. Transaksi resmi diproses melalui kasir POS.'
+  ];
+  return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+function sendPendingReceipt() {
+  if (!pesananTerakhir) return showPendingMessage('Simpan pesanan terlebih dahulu.', 'error');
+  const w = window.open(buatUrlStrukWhatsApp(pesananTerakhir), '_blank');
+  if (!w) window.location.href = buatUrlStrukWhatsApp(pesananTerakhir);
+}
+async function loadPendingOrders() {
+  const orders = await window.NewboardApp.fetchStoreRows(_supabase, 'pesanan_pending', tokoIdGlobal);
+  orders.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  renderPesanan(orders || []);
+}
+function renderPesanan(pesanan) {
+  const container = document.getElementById('pendingList');
+  container.replaceChildren();
+  let grandAll = 0;
+
+  if (!pesanan.length) {
+    document.getElementById('hero-pending-total').textContent = '0';
+    document.getElementById('hero-pending-rp').textContent = 'Rp 0';
+    document.getElementById('aside-pending-cnt').textContent = '0';
+    document.getElementById('aside-pending-val').textContent = 'Rp 0';
+    container.innerHTML = '<div class="rounded-2xl p-6 text-center text-[13px]" style="background:#f9fbfa;color:var(--ts)">Tidak ada pesanan pending untuk toko ini.</div>';
+    return;
+  }
+
+  pesanan.forEach((order) => {
+    const items = parseItems(order.keranjang_json) || [];
+    let orderTotal = 0;
+    const itemRows = items.map((item) => {
+      const qty = Number(item.qty) || 0;
+      const unit = item.satuan || 'Pcs';
+      const price = Number(item.harga) || Number(item.harga_satuan) || 0;
+      const total = Number(item.total) || Number(item.subtotal) || qty * price;
+      orderTotal += total;
+      return `
+        <div class="flex justify-between gap-2 py-1.5 border-b border-[#e6ede9] last:border-0 text-[12px]">
+          <span class="font-medium">${item.jenis === 'RETUR' ? '[RETUR] ' : ''}${escapeHtml(item.nama || item.nama_barang || 'Barang')}</span>
+          <span class="font-semibold whitespace-nowrap">${qty} ${escapeHtml(unit)} × ${formatRupiah(price)} = ${formatRupiah(total)}</span>
+        </div>
+      `;
+    }).join('');
+    grandAll += orderTotal;
+
+    const card = document.createElement('article');
+    card.className = 'rounded-2xl border border-[#e6ede9] p-4';
+    card.style.background = '#f9fbfa';
+    card.innerHTML = `
+      <div class="flex flex-wrap justify-between items-start gap-2 mb-2.5">
+        <div>
+          <div class="text-[15px] font-semibold" style="color:var(--dg)">${escapeHtml(order.nama_pelanggan || 'Pelanggan')}</div>
+          <div class="text-[11px]" style="color:var(--ts)">${escapeHtml(order.nama_karyawan || 'Staff')} · ${escapeHtml(formatTanggal(order.created_at))}</div>
+        </div>
+        <span class="badge-pill badge-beige">${items[0]?.workflow_type === 'belanja_toko' ? 'BELANJA DI TOKO · MENUNGGU CHECKER' : 'KIRIM AGEN · MENUNGGU POS'}</span>
+      </div>
+      <div class="rounded-xl bg-white p-3 border border-[#eef2f0]">${itemRows || '<div class="text-[12px]" style="color:var(--ts)">Tidak ada item</div>'}</div>
+      <div class="text-right font-bold text-[13px] mt-2" style="color:var(--dg)">Total: ${formatRupiah(orderTotal)}</div>
+    `;
+    container.append(card);
+  });
+
+  document.getElementById('hero-pending-total').textContent = pesanan.length;
+  document.getElementById('hero-pending-rp').textContent = formatRupiah(grandAll);
+  document.getElementById('aside-pending-cnt').textContent = pesanan.length;
+  document.getElementById('aside-pending-val').textContent = formatRupiah(grandAll);
+}
+
+async function initPage() {
+  try {
+    const ctx = await requireAuthContext(_supabase);
+    if (!ctx) return;
+
+    tokoIdGlobal = ctx.profile?.toko_id || null;
+    if (!tokoIdGlobal) throw new Error('Akun ini belum terhubung ke toko.');
+    namaKaryawanGlobal = ctx.profile?.nama_lengkap || 'Kasir';
+    const role = String(ctx.profile?.role || '').toLowerCase().replace(/[\s_-]/g, '');
+    pendingWorkflowType = role.includes('checker') ? 'belanja_toko' : 'kirim_agen';
+    if (pendingWorkflowType === 'belanja_toko') {
+      document.getElementById('pendingWorkflowBadge').textContent = 'Belanja di Toko';
+      document.getElementById('pendingWorkflowDescription').textContent =
+        'Catat belanja di toko. Pesanan akan divalidasi checker sebelum diteruskan ke kasir untuk pembayaran POS.';
+    }
+    namaTokoPending = ctx.toko?.nama_toko || 'PosApp';
+    document.title = `Pesanan Pending — ${namaTokoPending}`;
+    applyShellToDom(ctx.shell, doLogout);
+
+    if (!String(ctx.profile?.role || '').toLowerCase().includes('admin')) {
+      const backLink = document.getElementById('backDashboardLink');
+      backLink.href = 'bon_karyawan.html';
+      backLink.textContent = 'Kembali ke Bon Karyawan';
+    }
+
+    const results = await Promise.all([
+      _supabase.from('agen').select('id, nama_agen, no_hp, tipe_agen').eq('toko_id', tokoIdGlobal).order('nama_agen'),
+      _supabase.from('barang').select('*').eq('toko_id', tokoIdGlobal).order('nama_barang'),
+      _supabase.from('harga_agen').select('agen_id, barang_id, harga_bal, harga_pack, harga_pcs').eq('toko_id', tokoIdGlobal)
+    ]);
+    const failed = results.find(result => result.error);
+    if (failed) throw failed.error;
+    const [{ data: agents }, { data: products }, { data: prices }] = results;
+
+    listAgenPending = (agents || []).filter((a) => {
+      const t = String(a.tipe_agen || '').toLowerCase();
+      return !t.includes('supplier') && (t.includes('agen') || t.includes('umum') || t.includes('motoris'));
+    });
+    listBarangPending = (products || []).filter((i) => {
+      const c = String(i.kategori || '').toLowerCase();
+      const s = String(i.status_barang || '').toLowerCase();
+      return c.includes('barang jadi') || s.includes('barang jadi') || c.includes('jadi') || s.includes('jadi');
+    });
+    listHargaPending = prices || [];
+
+    renderPendingForm();
+    await loadPendingOrders();
+  } catch (error) {
+    document.getElementById('pendingList').innerHTML = `<div class="rounded-2xl p-4 text-center text-[13px]" style="background:#fdf0ea;color:#9a3b1b">Gagal memuat: ${escapeHtml(error.message || error)}</div>`;
+  }
+}
+
+initPage();
+</script>
+</body>
+</html>

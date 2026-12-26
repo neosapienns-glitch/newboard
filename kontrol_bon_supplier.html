@@ -209,7 +209,7 @@ function renderTable() {
         <td class="text-right font-semibold">${formatRp(saldo)}</td>
         <td><span class="badge-pill ${badgeClass}">${status}</span></td>
         <td class="text-center">
-          <button type="button" onclick="bayarSupplier('${escapeHtml(item.id)}')" class="btn px-3.5 py-1.5 text-[11px]" style="background:var(--mint);color:var(--dg)">Bayar</button>
+          <button type="button" disabled title="Alur pembayaran supplier perlu diverifikasi" class="btn px-3.5 py-1.5 text-[11px] opacity-60">Perlu verifikasi</button>
         </td>
       </tr>
     `;
@@ -217,7 +217,7 @@ function renderTable() {
 }
 
 function bayarSupplier(agenId) {
-  window.location.href = `bayar_bon.html?agen_id=${encodeURIComponent(agenId)}`;
+  showToast('Pembayaran supplier belum tersedia', 'Alur ini perlu diverifikasi agar tidak mengubah nota penjualan.', 'var(--orange)');
 }
 
 async function verifikasiSesi() {

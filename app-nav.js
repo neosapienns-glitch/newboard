@@ -19,7 +19,6 @@
         { href: 'barang.html', label: '📦 Master Barang' },
         { href: 'harga_agen.html', label: '🏷️ Setting Harga Khusus' },
         { href: 'stok_masuk.html', label: '📥 Stok Masuk' },
-        { href: 'stok_keluar_karyawan.html', label: '📤 Stok Keluar Bahan' },
         { href: 'stok_opname.html', label: '🧮 Stok Opname' }
       ]
     },
@@ -28,7 +27,6 @@
       items: [
         { href: 'laporan.html', label: '📈 Pusat Laporan' },
         { href: 'buku_kas.html', label: '📖 Buku Kas' },
-        { href: 'payroll.html', label: '💵 Payroll & Produksi' },
         { href: 'kontrol_bon_supplier.html', label: '📉 Kontrol Bon Supplier' },
         { href: 'bayar_bon.html', label: '💳 Bayar Bon Agen' }
       ]
@@ -36,7 +34,7 @@
     {
       heading: 'SISTEM & KARYAWAN',
       items: [
-        { href: 'dashboard_karyawan.html', label: '🪪 Portal Karyawan' },
+        { href: 'dashboard_karyawan.html', label: '🪪 Portal Karyawan', available: false },
         { href: 'pengaturan.html', label: '⚙️ Pengaturan Toko' },
         { href: 'superadmin.html', label: '🛡️ Panel Superadmin' }
       ]
@@ -57,6 +55,7 @@
     navMenu.innerHTML = MENU_SECTIONS.map((section) => {
       const linksHtml = section.items
         .map((item) => {
+          if (item.available === false) return `<span class="nav-item opacity-60" aria-disabled="true">${item.label} · Belum tersedia</span>`;
           const isActive = item.href.toLowerCase() === currentFile;
           return `<a href="${item.href}" class="nav-item${isActive ? ' active' : ''}">${item.label}</a>`;
         })

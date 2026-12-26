@@ -251,19 +251,23 @@ async function initLaporan() {
     document.title = `Pusat Laporan — ${namaTokoLaporan}`;
   }
 
-  const [pbHead, pbDet, kirimHead, kirimDet, brg, agn, driverRes, retSupRes] = await Promise.all([
-    _supabase.from('pembelian_header').select('*').eq('toko_id', toko_id),
-    _supabase.from('pembelian_detail').select('*').eq('toko_id', toko_id),
-    _supabase.from('transaksi_pengiriman').select('*').eq('toko_id', toko_id),
-    _supabase.from('transaksi_pengiriman_detail').select('*').eq('toko_id', toko_id),
-    _supabase.from('barang').select('*').eq('toko_id', toko_id),
-    _supabase.from('agen').select('*').eq('toko_id', toko_id),
-    _supabase.from('rekap_laporan_driver').select('*').eq('toko_id', toko_id),
-    _supabase.from('pembelian_detail').select('*').eq('toko_id', toko_id).eq('tipe', 'RETUR')
+  const loadRows = async (table, filters = []) => ({
+    data: await window.NewboardApp.fetchStoreRows(_supabase, table, toko_id, filters)
+  });
+  const [pbHead, pbDet, kirimHead, kirimDet, brg, agn, driverRes] = await Promise.all([
+    loadRows('pembelian_header'), loadRows('pembelian_detail'),
+    loadRows('transaksi_pengiriman'), loadRows('transaksi_pengiriman_detail'),
+    loadRows('barang'), loadRows('agen'), loadRows('rekap_laporan_driver')
   ]);
+  const retSupRes = { data: pbDet.data.filter(row => String(row.status || row.tipe || '').toUpperCase() === 'RETUR') };
 
   let stokKeluarBakuRes = { data: [] };
-  try { stokKeluarBakuRes = await _supabase.from('stok_keluar_bahan').select('*').eq('toko_id', toko_id); } catch (e) {}
+  try {
+    stokKeluarBakuRes = await loadRows('stok_keluar_bahan');
+  } catch (error) {
+    stokKeluarBakuRes = { data: [] };
+    window.NewboardApp.showDataWarning('Data bahan baku gagal dimuat. Laporan bahan baku belum lengkap.');
+  }
 
   dbPbHeader = pbHead.data || [];
   dbPbDetail = pbDet.data || [];
@@ -887,7 +891,7 @@ function bukaKartuStokDetail(namaBarang) {
   bukaModalNota();
 }
 
-initLaporan();
+initLaporan().catch(() => window.NewboardApp.showDataWarning('Laporan gagal dimuat lengkap. Muat ulang sebelum menggunakan hasil laporan.'));
 </script>
 </body>
 </html>

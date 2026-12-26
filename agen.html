@@ -798,7 +798,8 @@ async function simpanAgen() {
     let res;
     if (editId) {
       delete payload.id;
-      res = await _supabase.from('agen').update(payload).eq('id', editId);
+      res = await _supabase.from('agen').update(payload).eq('id', editId).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+      if (!res.error && !res.data) throw new Error('Kontak tidak ditemukan atau akses ditolak.');
     } else {
       res = await _supabase.from('agen').insert([payload]);
     }
@@ -822,11 +823,12 @@ async function hapusAgen(id) {
   const target = listAgenAll.find((a) => String(a.id) === String(id));
   const label = target ? target.nama_agen : 'kontak ini';
   if (!confirm(`Yakin ingin menghapus ${label}?`)) return;
-  const { error } = await _supabase.from('agen').delete().eq('id', id);
+  const { data, error } = await _supabase.from('agen').delete().eq('id', id).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
   if (error) {
     showToast('Gagal menghapus', error.message, 'var(--orange)');
     return;
   }
+  if (!data) return showToast('Kontak tidak dihapus', 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   if (String(activePreviewId) === String(id)) {
     activePreviewId = null;
     renderAsidePreview(null);

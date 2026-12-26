@@ -65,6 +65,14 @@
     border-bottom: 1px solid #eef2f0;
     vertical-align: middle;
   }
+  .pos-cart-table th:nth-last-child(2),
+  .pos-cart-table td:nth-last-child(2) { width: 78px; }
+  .workflow-check-input {
+    width: 22px;
+    height: 22px;
+    accent-color: #0D2B24;
+    cursor: pointer;
+  }
   .pos-cart-table tbody tr {
     cursor: pointer;
     transition: background 0.15s ease;
@@ -173,6 +181,8 @@
           <span>·</span>
           <button type="button" onclick="bukaModalNotaLama()" class="font-semibold hover:underline" style="color:var(--dg)">Edit Nota Lama</button>
           <span>·</span>
+          <button type="button" onclick="resetTransaksiBaru()" class="font-semibold hover:underline" style="color:#b91c1c">Transaksi Baru</button>
+          <span>·</span>
           <button type="button" onclick="tarikPesananPending()" class="font-semibold hover:underline" style="color:#c2410c">Tarik Pesanan</button>
         </div>
       </div>
@@ -216,13 +226,26 @@
     <div id="notifPesananPending" class="hidden mx-4 mt-3 rounded-2xl px-4 py-2.5 text-[12px] font-semibold border border-[#bbf7d0]" style="background:#f0fdf4;color:#166534;"></div>
 
     <!-- 3. MAIN SPLIT BODY: LEFT PANEL (PELANGGAN & OPSI) + RIGHT TABLE (DAFTAR TRANSAKSI) -->
-    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-[20%_minmax(0,1fr)] min-h-0">
 
       <!-- LEFT PANEL -->
-      <aside class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-[#e8efeb] p-4 space-y-3.5" style="background:#f4faf6">
+      <aside class="border-b lg:border-b-0 lg:border-r border-[#e8efeb] p-4 space-y-3.5" style="background:#f4faf6">
         <div class="flex items-center justify-between">
           <span class="text-[13px] font-semibold" style="color:var(--dg)">Pelanggan &amp; Opsi</span>
           <span class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--ts)">PILIHAN</span>
+        </div>
+
+        <!-- Printer Mini Box -->
+        <div class="rounded-2xl bg-white border border-[#e4ece7] p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-semibold" style="color:var(--ts)">PRINTER BT</span>
+            <button type="button" onclick="connectBT()" class="font-semibold hover:underline" style="color:var(--dg)">Sambungkan</button>
+          </div>
+          <div id="lblStatusPrinter" class="text-[11px] font-semibold truncate" style="color:#b91c1c">❌ Belum Terhubung</div>
+          <label class="flex items-center gap-2 text-[11px] font-medium cursor-pointer" style="color:var(--ts)">
+            <input type="checkbox" id="cbTanpaPrinter" checked class="w-3.5 h-3.5 accent-[#0D2B24]">
+            <span>Simpan tanpa printer BT</span>
+          </label>
         </div>
 
         <div>
@@ -239,7 +262,6 @@
         <div class="rounded-2xl bg-white border border-[#e4ece7] p-3.5 space-y-2.5 shadow-[0_2px_8px_rgba(13,43,36,0.03)]">
           <div class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--ts)">PELANGGAN</div>
           <div id="cardPelangganNama" class="text-[14px] font-semibold" style="color:var(--tp)">Pelanggan Umum</div>
-          <div id="notifBon" class="hidden text-[11px] font-semibold px-2.5 py-1.5 rounded-xl" style="background:#fdf0ea;color:#9a3b1b;">⚠️ Bon Lama: Rp 0</div>
           <select id="inPelanggan" class="hidden" onchange="onPelangganChanged()">
             <option value='{"id":"umum","nama":"Umum"}'>UMUM (Default)</option>
           </select>
@@ -248,52 +270,31 @@
           </button>
         </div>
 
-        <!-- Potongan / Ongkir & Nota -->
-        <div class="rounded-2xl bg-white border border-[#e4ece7] p-3.5 space-y-2.5 shadow-[0_2px_8px_rgba(13,43,36,0.03)]">
-          <div class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--ts)">ONGKIR &amp; PENYESUAIAN</div>
-          <div id="boxOngkir" class="space-y-1">
-            <label for="inputOngkir" class="block text-[11px]" style="color:var(--ts)">Potongan / Ongkir (Rp)</label>
-            <input type="text" id="inputOngkir" class="input-field pl-3 py-1.5 text-[13px] text-right font-semibold" value="0" oninput="formatRibuan(this); hitungKembalian()" onfocus="clearZero(this)">
-          </div>
-          <div id="boxBonLama" style="display:none;" class="space-y-1">
-            <label for="inputBonLama" id="labelBonStruk" class="block text-[11px]" style="color:var(--ts)">Bon Lama (Rp)</label>
-            <input type="text" id="inputBonLama" class="input-field pl-3 py-1.5 text-[13px] text-right font-semibold" value="0" oninput="formatRibuan(this); hitungKembalian()" onfocus="clearZero(this)">
-          </div>
-          <button type="button" onclick="bukaModalNotaLama()" class="btn w-full py-2 text-[12px]" style="background:var(--dg);color:#fff">
-            Buka / Edit Nota Lama
-          </button>
-          <button type="button" onclick="resetTransaksiBaru()" class="btn w-full py-1.5 text-[11px]" style="color:#b91c1c;background:transparent">
-            Reset Transaksi Baru
-          </button>
-        </div>
-
-        <!-- Printer Mini Box -->
-        <div class="rounded-2xl bg-white border border-[#e4ece7] p-3 space-y-2">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold" style="color:var(--ts)">PRINTER BT</span>
-            <button type="button" onclick="connectBT()" class="font-semibold hover:underline" style="color:var(--dg)">Sambungkan</button>
-          </div>
-          <div id="lblStatusPrinter" class="text-[11px] font-semibold truncate" style="color:#b91c1c">❌ Belum Terhubung</div>
-          <label class="flex items-center gap-2 text-[11px] font-medium cursor-pointer" style="color:var(--ts)">
-            <input type="checkbox" id="cbTanpaPrinter" checked class="w-3.5 h-3.5 accent-[#0D2B24]">
-            <span>Simpan tanpa printer BT</span>
-          </label>
-        </div>
-
         <!-- Hidden legacy fields kept for full DB compatibility -->
         <div style="display:none;">
           <input type="text" id="inKasir" readonly>
           <select id="inChecker"><option value="">--</option></select>
           <select id="inMobil"><option value="">--</option></select>
+          <input type="text" id="inputOngkir" value="0">
           <input type="hidden" id="inUkuranKertas" value="48">
         </div>
       </aside>
 
       <!-- RIGHT PANEL: DAFTAR TRANSAKSI TABLE -->
-      <section class="lg:col-span-9 flex flex-col min-w-0 bg-white">
+      <section class="flex flex-col min-w-0 bg-white">
         <div class="px-5 py-3 border-b border-[#eef2f0] flex items-center justify-between">
           <div class="text-[14px] font-semibold" style="color:var(--tp)">Daftar transaksi</div>
-          <div class="text-[12px] font-medium" style="color:var(--ts)"><span id="cartItemCount">0</span> barang</div>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <div id="loadingWorkflowControls" class="items-center gap-2" style="display:none">
+              <span id="loadingWorkflowStage" class="text-[10px] font-semibold whitespace-nowrap" style="color:var(--ts)"></span>
+              <select id="loadingWorkflowSelect" class="input-field py-2 text-[11px] max-w-[240px]" onchange="pilihDraftLoading(this.value)" aria-label="Pilih antrean untuk diperiksa">
+                <option value="">Pilih antrean</option>
+              </select>
+              <button type="button" onclick="muatAntreanLoading()" class="btn px-2.5 py-2 text-[11px]" style="background:#f4faf6;color:var(--dg)" aria-label="Refresh antrean">Refresh</button>
+            </div>
+            <button id="btnDraftLoading" type="button" onclick="prosesWorkflowLoading()" class="btn px-3 py-2 text-[11px]" style="background:var(--dg);color:#fff">Simpan untuk check loading</button>
+            <div class="text-[12px] font-medium whitespace-nowrap" style="color:var(--ts)"><span id="cartItemCount">0</span> barang</div>
+          </div>
         </div>
 
         <div class="pos-table-scroll">
@@ -307,12 +308,13 @@
                 <th class="text-center">Qty</th>
                 <th class="text-center">Tipe</th>
                 <th class="text-right">Jumlah</th>
+                <th id="workflowCheckHeader" class="text-center">Checker</th>
                 <th class="text-center">#</th>
               </tr>
             </thead>
             <tbody id="cartTableBody">
               <tr>
-                <td colspan="8" class="text-center py-20">
+                <td colspan="9" class="text-center py-20">
                   <div class="text-[14px] font-semibold" style="color:var(--ts)">Belum ada barang</div>
                   <div class="text-[12px] mt-1" style="color:#96a49b">Scan barcode / ketik nama barang di atas atau klik "Cari Barang" untuk menambahkan.</div>
                 </td>
@@ -342,7 +344,7 @@
           <div id="totalKirimDisplay" class="text-[13px] font-semibold">Rp 0</div>
         </div>
         <div class="text-right">
-          <div class="text-[11px]" style="color:var(--ts)">Retur / Ongkir</div>
+          <div class="text-[11px]" style="color:var(--ts)">Retur</div>
           <div id="totalReturDisplay" class="text-[13px] font-semibold text-[#b91c1c]">Rp 0</div>
         </div>
         <div class="text-right">
@@ -453,8 +455,7 @@
     <div class="rounded-2xl p-4 mb-4 space-y-1.5 text-[12px]" style="background:#f5f8f6">
       <div class="flex justify-between"><span style="color:var(--ts)">Total Kirim</span><span class="font-semibold" id="payTotalKirim">Rp 0</span></div>
       <div class="flex justify-between"><span style="color:var(--ts)">Total Retur</span><span class="font-semibold text-[#b91c1c]" id="payTotalRetur">Rp 0</span></div>
-      <div class="flex justify-between"><span style="color:var(--ts)">Ongkir / Potongan</span><span class="font-semibold" id="payOngkir">Rp 0</span></div>
-      <div class="flex justify-between"><span id="payLabelBonLama" style="color:var(--ts)">Bon Lama</span><span class="font-semibold" id="payBonLama">Rp 0</span></div>
+      <div id="payOngkirRow" class="flex justify-between" style="display:none"><span style="color:var(--ts)">Ongkir (nota lama)</span><span class="font-semibold" id="payOngkir">Rp 0</span></div>
       <div class="flex justify-between pt-2 border-t border-[#dce6e0] text-[16px] font-bold" style="color:var(--dg)">
         <span>TOTAL TAGIHAN</span>
         <span id="grandTotal">Rp 0</span>
@@ -564,14 +565,22 @@ mountWorkspaceShell({
 
 let tokoIdGlobal = null, namaKasirGlobal = '', namaTokoGlobal = '', alamatTokoGlobal = '', footerTokoGlobal = 'Terima Kasih Atas Kunjungan Anda';
 window.activePendingIds = [];
+let activePendingType = 'kirim_agen';
 let pendingOrdersKasir = [];
-let listAgenAll = [], databaseHarga = {}, barangStokList = [], barangKasirTersedia = [];
+let listAgenAll = [], databaseHarga = {}, databaseSaldoBon = {}, barangStokList = [], barangKasirTersedia = [];
 let keranjangKirim = [], keranjangRetur = [];
-let noStrukAktif = '', totalBelanja = 0, totalKirimVal = 0, totalReturVal = 0, bonLamaVal = 0, isDeposit = false;
+let noStrukAktif = '', totalBelanja = 0, totalKirimVal = 0, totalReturVal = 0;
 let btCharacteristic = null, lastPrintText = '';
 let isEditMode = false, originalNotaData = null;
 let currentItemMode = 'BELI';
 let activeRowKey = null;
+let currentUserRole = '';
+let currentUserId = null;
+let workflowQueue = [];
+let activeLoadingWorkflow = null;
+let activePosDraftCreated = false;
+let activePosWorkflow = null;
+let activeWorkflowCartId = null;
 
 function showModal(id) { document.getElementById(id).classList.remove('hidden'); }
 function hideModal(id) { document.getElementById(id).classList.add('hidden'); }
@@ -736,6 +745,7 @@ document.addEventListener('click', (e) => {
 });
 
 function addProductToCart(barangId, defaultSatuan = 'Bal') {
+  if (activePosWorkflow || activeWorkflowCartId) return showToast('Barang sudah divalidasi', 'Isi transaksi ini tidak dapat diubah setelah pemeriksaan checker.', 'var(--orange)');
   const brgMaster = barangStokList.find((b) => String(b.id) === String(barangId));
   if (!brgMaster) return;
 
@@ -782,6 +792,7 @@ function getAllCartRows() {
 }
 
 function updateRowQty(arrName, idx, deltaOrValue, isAbsolute = false) {
+  if (activePosWorkflow || activeWorkflowCartId) return showToast('Barang sudah divalidasi', 'Jumlah transaksi ini tidak dapat diubah setelah pemeriksaan checker.', 'var(--orange)');
   const arr = arrName === 'Kirim' ? keranjangKirim : keranjangRetur;
   const item = arr[idx];
   if (!item) return;
@@ -800,6 +811,7 @@ function updateRowQty(arrName, idx, deltaOrValue, isAbsolute = false) {
 }
 
 function updateRowSatuan(arrName, idx, nextSatuan) {
+  if (activePosWorkflow || activeWorkflowCartId) return showToast('Barang sudah divalidasi', 'Satuan transaksi ini tidak dapat diubah setelah pemeriksaan checker.', 'var(--orange)');
   const arr = arrName === 'Kirim' ? keranjangKirim : keranjangRetur;
   const item = arr[idx];
   if (!item) return;
@@ -816,6 +828,7 @@ function updateRowSatuan(arrName, idx, nextSatuan) {
 }
 
 function updateRowHarga(arrName, idx, rawVal) {
+  if (activePosWorkflow || activeWorkflowCartId) return showToast('Barang sudah divalidasi', 'Harga transaksi ini tidak dapat diubah setelah pemeriksaan checker.', 'var(--orange)');
   const arr = arrName === 'Kirim' ? keranjangKirim : keranjangRetur;
   const item = arr[idx];
   if (!item) return;
@@ -840,11 +853,20 @@ function renderKeranjang() {
   const tbody = document.getElementById('cartTableBody');
   const rows = getAllCartRows();
   document.getElementById('cartItemCount').textContent = rows.length;
+  const workflow = activePosWorkflow || activeLoadingWorkflow;
+  const workflowType = workflow?.items?.jenis_transaksi || 'kirim_agen';
+  const role = getWorkflowRole();
+  const checkStage = workflow?.status === 'awaiting_checker' && (role === 'checker' || role === 'admin')
+    ? 'checker'
+    : workflow?.status === 'awaiting_cashier' && workflowType === 'kirim_agen' && (role === 'cashier' || role === 'admin')
+      ? 'cashier'
+      : '';
+  document.getElementById('workflowCheckHeader').textContent = checkStage === 'cashier' ? 'Kasir' : 'Checker';
 
   if (rows.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" class="text-center py-20">
+        <td colspan="9" class="text-center py-20">
           <div class="text-[14px] font-semibold" style="color:var(--ts)">Belum ada barang</div>
           <div class="text-[12px] mt-1" style="color:#96a49b">Scan barcode / ketik nama barang di atas atau klik "Cari Barang" untuk menambahkan.</div>
         </td>
@@ -859,6 +881,10 @@ function renderKeranjang() {
     const plu = item.kode || brgMaster?.kode_barang || '-';
     const rowId = `${jenis}-${item.id}-${item.satuan}`;
     const isSel = activeRowKey === rowId;
+    const locked = Boolean(activePosWorkflow || activeWorkflowCartId);
+    const workflowItem = arrName === 'Kirim' ? workflow?.items?.kirim?.[idx] : null;
+    const checkProperty = checkStage === 'checker' ? 'checkerChecked' : 'cashierChecked';
+    const itemChecked = workflowItem && Boolean(workflowItem[checkProperty]);
     return `
       <tr data-rowkey="${arrName}-${idx}" class="${isSel ? 'row-active' : ''}" onclick="highlightCartRow('${arrName}', ${idx})">
         <td class="font-mono text-[11px]" style="color:var(--ts)">${escapeHtml(plu)}</td>
@@ -866,28 +892,33 @@ function renderKeranjang() {
           <div class="font-semibold text-[13px]" style="color:${jenis === 'RETUR' ? '#b91c1c' : 'var(--dg)'}">${escapeHtml(item.nama)}</div>
         </td>
         <td onclick="event.stopPropagation()">
-          <select class="inline-num w-auto text-left" onchange="updateRowSatuan('${arrName}', ${idx}, this.value)">
+          ${locked ? `<span>${escapeHtml(item.satuan || 'Pcs')}</span>` : `<select class="inline-num w-auto text-left" onchange="updateRowSatuan('${arrName}', ${idx}, this.value)">
             <option value="Bal" ${item.satuan === 'Bal' ? 'selected' : ''}>Bal</option>
             <option value="Pack" ${item.satuan === 'Pack' ? 'selected' : ''}>Pack</option>
             <option value="Pcs" ${item.satuan === 'Pcs' ? 'selected' : ''}>Pcs</option>
-          </select>
+          </select>`}
         </td>
         <td class="text-right" onclick="event.stopPropagation()">
-          <input type="text" class="inline-num" value="${Number(item.harga || 0).toLocaleString('id-ID')}" oninput="formatRibuan(this); updateRowHarga('${arrName}', ${idx}, this.value)">
+          ${locked ? formatRp(item.harga) : `<input type="text" class="inline-num" value="${Number(item.harga || 0).toLocaleString('id-ID')}" oninput="formatRibuan(this); updateRowHarga('${arrName}', ${idx}, this.value)">`}
         </td>
         <td class="text-center" onclick="event.stopPropagation()">
-          <div class="qty-stepper">
+          ${locked ? `<span class="font-semibold">${escapeHtml(String(item.qty))}</span>` : `<div class="qty-stepper">
             <button type="button" onclick="updateRowQty('${arrName}', ${idx}, -1)">−</button>
             <input type="number" min="1" value="${item.qty}" onchange="updateRowQty('${arrName}', ${idx}, this.value, true)">
             <button type="button" onclick="updateRowQty('${arrName}', ${idx}, 1)">+</button>
-          </div>
+          </div>`}
         </td>
         <td class="text-center">
           <span class="badge-pill ${jenis === 'RETUR' ? 'badge-danger' : 'badge-soft'}">${jenis === 'RETUR' ? 'Retur' : 'Kirim'}</span>
         </td>
         <td class="text-right font-semibold row-subtotal">${formatRp(item.total)}</td>
         <td class="text-center" onclick="event.stopPropagation()">
-          <button type="button" onclick="updateRowQty('${arrName}', ${idx}, 0, true)" class="w-7 h-7 rounded-full grid place-items-center hover:bg-[#fdf0ea] text-[#b91c1c]" title="Hapus">×</button>
+          ${checkStage && workflowItem
+            ? `<label class="inline-flex min-w-[40px] min-h-[40px] items-center justify-center cursor-pointer"><input type="checkbox" class="workflow-check-input" aria-label="${checkStage === 'checker' ? 'Checker' : 'Kasir'}: ${escapeHtml(item.nama)}" ${itemChecked ? 'checked' : ''} onchange="setLoadingItemCheck(${idx}, '${checkStage}', this.checked)"></label>`
+            : (workflowItem?.checkerChecked ? '<span class="font-semibold" style="color:#15803d" aria-label="Sudah divalidasi checker">✓</span>' : '')}
+        </td>
+        <td class="text-center" onclick="event.stopPropagation()">
+          ${locked ? '' : `<button type="button" onclick="updateRowQty('${arrName}', ${idx}, 0, true)" class="w-7 h-7 rounded-full grid place-items-center hover:bg-[#fdf0ea] text-[#b91c1c]" title="Hapus">×</button>`}
         </td>
       </tr>
     `;
@@ -911,9 +942,7 @@ function hitungKembalian() {
   const tunai = parseRupiah(document.getElementById('inBayar').value);
   const tf = parseRupiah(document.getElementById('inTransfer').value);
   const ongkir = getAngka('inputOngkir');
-  const blInput = getAngka('inputBonLama');
-  const actualBonLama = isDeposit ? -blInput : blInput;
-  const tagihanBersih = totalKirimVal - totalReturVal - ongkir + actualBonLama;
+  const tagihanBersih = totalKirimVal - totalReturVal - ongkir;
   totalBelanja = tagihanBersih;
 
   document.getElementById('bannerGrandTotal').textContent = formatRp(totalBelanja);
@@ -924,8 +953,7 @@ function hitungKembalian() {
   document.getElementById('payTotalKirim').textContent = formatRp(totalKirimVal);
   document.getElementById('payTotalRetur').textContent = formatRp(totalReturVal);
   document.getElementById('payOngkir').textContent = formatRp(ongkir);
-  document.getElementById('payLabelBonLama').textContent = isDeposit ? 'Deposit' : 'Bon Lama';
-  document.getElementById('payBonLama').textContent = (isDeposit ? '-' : '') + formatRp(blInput);
+  document.getElementById('payOngkirRow').style.display = ongkir > 0 ? 'flex' : 'none';
 
   const sisaBon = tagihanBersih - tunai - tf;
   document.getElementById('labelSisaStruk').textContent = sisaBon < 0 ? 'DEPOSIT:' : 'SISA BON:';
@@ -954,6 +982,14 @@ function togglePembayaran() {
 }
 
 function bukaModalBayar() {
+  if (activePosDraftCreated) {
+    showToast('Transaksi menunggu checker', 'Selesaikan checklist checker dan kasir sebelum pembayaran dicatat.', 'var(--orange)');
+    return;
+  }
+  if (window.activePendingIds.length && !activePosWorkflow) {
+    showToast('Pesanan pending belum divalidasi', 'Kirim pesanan ke antrean checker sebelum melanjutkan pembayaran.', 'var(--orange)');
+    return;
+  }
   if (keranjangKirim.length === 0 && keranjangRetur.length === 0) {
     showToast('Keranjang masih kosong', 'Tambahkan minimal 1 barang sebelum melakukan pembayaran.', 'var(--orange)');
     posSearchInput.focus();
@@ -1021,7 +1057,7 @@ function renderListPelangganModal() {
   const box = document.getElementById('listPelangganModal');
 
   const list = [
-    { id: 'umum', nama_agen: 'Umum', tipe_agen: 'Umum', saldo_bon: 0 },
+    { id: 'umum', nama_agen: 'Umum', tipe_agen: 'Umum' },
     ...listAgenAll.filter((a) => {
       const t = (a.tipe_agen || '').toLowerCase();
       if (t.includes('supplier')) return false;
@@ -1031,15 +1067,13 @@ function renderListPelangganModal() {
   ].filter((a) => !q || (a.nama_agen || '').toLowerCase().includes(q));
 
   box.innerHTML = list.map((a) => {
-    const valStr = escapeHtml(JSON.stringify({ id: a.id, nama: a.nama_agen }));
-    const bon = Number(a.saldo_bon || 0);
     return `
       <button type="button" onclick='selectPelanggan("${escapeHtml(a.id)}", ${JSON.stringify(a.nama_agen)})' class="w-full text-left p-3 rounded-2xl border border-[#e6ede9] hover:border-[#0D2B24] hover:bg-[#f7fbf9] flex items-center justify-between gap-2 transition">
         <div>
           <div class="text-[13px] font-semibold" style="color:var(--dg)">${escapeHtml(a.nama_agen)}</div>
           <div class="text-[11px]" style="color:var(--ts)">${escapeHtml(a.tipe_agen || 'Agen')}</div>
         </div>
-        ${bon !== 0 ? `<span class="badge-pill ${bon > 0 ? 'badge-danger' : 'badge-mint'}">${bon > 0 ? 'Bon ' : 'Deposit '}${formatRp(Math.abs(bon))}</span>` : '<span class="badge-pill badge-neutral">Pilih</span>'}
+        <span class="badge-pill badge-neutral">Pilih</span>
       </button>
     `;
   }).join('');
@@ -1066,7 +1100,7 @@ function filterDropdownPelanggan() {
 }
 
 function onPelangganChanged() {
-  updateBonAgen();
+  updatePelangganPos();
   // Recalculate prices in cart for newly chosen customer
   const agRaw = document.getElementById('inPelanggan').value;
   const agenId = agRaw ? JSON.parse(agRaw).id : 'umum';
@@ -1081,37 +1115,10 @@ function onPelangganChanged() {
   renderKeranjang();
 }
 
-function updateBonAgen() {
+function updatePelangganPos() {
   const agRaw = document.getElementById('inPelanggan').value;
   if (!agRaw) return;
   const agenObj = JSON.parse(agRaw);
-  let saldoBon = databaseHarga[agenObj.id]?.bon || 0;
-  if (isEditMode && originalNotaData && originalNotaData.tx.nama_agen === agenObj.nama) {
-    saldoBon -= originalNotaData.tx.sisa_akhir;
-  }
-
-  isDeposit = saldoBon < 0;
-  bonLamaVal = Math.abs(saldoBon);
-
-  document.getElementById('boxBonLama').style.display = saldoBon !== 0 ? 'block' : 'none';
-  document.getElementById('labelBonStruk').textContent = isDeposit ? 'Deposit (Rp):' : 'Bon Lama (Rp):';
-  document.getElementById('inputBonLama').value = bonLamaVal.toLocaleString('id-ID');
-
-  const notif = document.getElementById('notifBon');
-  if (saldoBon > 0) {
-    notif.textContent = `⚠️ Bon Lama: ${formatRp(bonLamaVal)}`;
-    notif.style.background = '#fdf0ea';
-    notif.style.color = '#9a3b1b';
-    notif.classList.remove('hidden');
-  } else if (saldoBon < 0) {
-    notif.textContent = `✅ Deposit: ${formatRp(bonLamaVal)}`;
-    notif.style.background = 'var(--soft)';
-    notif.style.color = 'var(--dg)';
-    notif.classList.remove('hidden');
-  } else {
-    notif.classList.add('hidden');
-  }
-
   document.getElementById('cardPelangganNama').textContent = agenObj.nama;
   document.getElementById('footerPelangganSummary').textContent = `${agenObj.id === 'umum' ? 'Umum' : 'Agen'} · ${agenObj.nama}`;
 
@@ -1123,7 +1130,7 @@ function renderBarangDropdown(agenId = null) {
   barangKasirTersedia = barangStokList;
   if (agenId && agenId !== 'umum') {
     if (databaseHarga[agenId]) {
-      const barangKhusus = Object.keys(databaseHarga[agenId]).filter((k) => k !== 'bon');
+      const barangKhusus = Object.keys(databaseHarga[agenId]);
       barangKasirTersedia = barangStokList.filter((b) => barangKhusus.includes(b.id));
     } else {
       barangKasirTersedia = [];
@@ -1135,24 +1142,29 @@ function renderBarangDropdown(agenId = null) {
 function resetTransaksiBaru() {
   if ((isEditMode || keranjangKirim.length || keranjangRetur.length) && !confirm('Mulai nota baru? Keranjang saat ini akan dikosongkan.')) return;
   isEditMode = false;
+  activePosDraftCreated = false;
+  activePosWorkflow = null;
+  activeWorkflowCartId = null;
+  activePendingType = 'kirim_agen';
+  document.getElementById('btnBukaBayar').disabled = false;
+  document.getElementById('btnDraftLoading').disabled = false;
+  document.getElementById('btnDraftLoading').textContent = 'Simpan untuk check loading';
   originalNotaData = null;
   window.activePendingIds = [];
   keranjangKirim = [];
   keranjangRetur = [];
-  isDeposit = false;
-  bonLamaVal = 0;
   document.getElementById('notifEditMode').classList.add('hidden');
   document.getElementById('lblModeLabel').textContent = 'Nota Baru';
   document.getElementById('inBayar').value = '0';
   document.getElementById('inTransfer').value = '0';
   document.getElementById('inputOngkir').value = '0';
-  document.getElementById('inputBonLama').value = '0';
   document.getElementById('cbTidakTitip').checked = false;
   togglePembayaran();
   selectPelanggan('umum', 'Umum');
   buatNoStruk();
   setBannerActiveItem(null);
   renderKeranjang();
+  renderLoadingWorkflow();
 }
 
 function bukaModalNotaLama() { showModal('modalNotaLama'); lucide.createIcons(); }
@@ -1174,6 +1186,330 @@ async function muatDropdownNotaTerakhir() {
     opt.textContent = `✏️ ${n.no_nota} - ${n.nama_agen} (${tglFormatted})`;
     select.appendChild(opt);
   });
+}
+
+function getWorkflowRole() {
+  const role = currentUserRole.replace(/[\s_-]/g, '');
+  if (role.includes('checker')) return 'checker';
+  if (role.includes('kasir') || role.includes('cashier')) return 'cashier';
+  if (role.includes('admin') || role.includes('owner') || role.includes('superadmin')) return 'admin';
+  return 'other';
+}
+
+function getWorkflowItems() {
+  const data = activeLoadingWorkflow?.items;
+  return Array.isArray(data?.kirim) ? data.kirim : [];
+}
+
+function renderLoadingWorkflow() {
+  const role = getWorkflowRole();
+  const canChecker = role === 'checker' || role === 'admin';
+  const canCashier = role === 'cashier' || role === 'admin';
+  const canCreate = role === 'cashier' || role === 'checker' || role === 'admin';
+  const actionButton = document.getElementById('btnDraftLoading');
+  const controls = document.getElementById('loadingWorkflowControls');
+  const select = document.getElementById('loadingWorkflowSelect');
+  const previousId = activeLoadingWorkflow?.id || '';
+  select.replaceChildren(new Option('Pilih antrean', ''));
+  workflowQueue.forEach((record) => {
+    const type = record.items?.jenis_transaksi || 'kirim_agen';
+    const typeLabel = type === 'belanja_toko' ? 'Belanja di toko' : 'Kirim agen';
+    const stageLabel = record.status === 'awaiting_checker'
+      ? 'Menunggu checker'
+      : (type === 'belanja_toko' ? 'Menunggu pembayaran POS' : 'Menunggu kasir');
+    select.add(new Option(`${record.no_nota} · ${record.nama_agen} · ${typeLabel} · ${stageLabel}`, record.id));
+  });
+
+  const selected = workflowQueue.find((record) => record.id === previousId) || null;
+  activeLoadingWorkflow = selected;
+  select.value = selected?.id || '';
+  const canCheckChecker = selected?.status === 'awaiting_checker' && canChecker;
+  const selectedType = selected?.items?.jenis_transaksi || 'kirim_agen';
+  const canLoadStorePayment = selectedType === 'belanja_toko' && selected?.status === 'awaiting_cashier' && canCashier;
+  const canCheckCashier = selected?.status === 'awaiting_cashier' && selectedType === 'kirim_agen' && canCashier;
+  const checkRole = canCheckChecker ? 'checker' : (canCheckCashier ? 'cashier' : '');
+  controls.style.display = role === 'other' ? 'none' : 'flex';
+  const stage = document.getElementById('loadingWorkflowStage');
+  stage.textContent = !selected
+    ? ''
+    : selected.status === 'awaiting_checker'
+      ? 'Menunggu checker'
+      : selectedType === 'belanja_toko'
+        ? 'Siap dibayar di POS'
+        : 'Menunggu kasir';
+  actionButton.classList.toggle('hidden', !canCreate);
+  actionButton.disabled = false;
+  if (activePosWorkflow) {
+    actionButton.textContent = 'Belanja dimuat · lanjut bayar';
+    actionButton.disabled = true;
+    actionButton.onclick = null;
+  } else if (activePosDraftCreated && !selected) {
+    actionButton.textContent = 'Antrean dibuat';
+    actionButton.disabled = true;
+    actionButton.onclick = null;
+  } else if (canLoadStorePayment) {
+    actionButton.textContent = 'Muat untuk pembayaran';
+    actionButton.onclick = muatDraftBelanjaKeKasir;
+  } else if (checkRole) {
+    actionButton.textContent = checkRole === 'checker' ? 'Simpan checklist checker' : 'Simpan checklist kasir';
+    actionButton.disabled = getWorkflowItems().length === 0
+      || getWorkflowItems().some((item) => !item[checkRole === 'checker' ? 'checkerChecked' : 'cashierChecked']);
+    actionButton.onclick = simpanChecklistLoading;
+  } else {
+    actionButton.textContent = role === 'checker' ? 'Kirim untuk validasi checker' : 'Simpan untuk check loading';
+    actionButton.onclick = simpanDraftLoading;
+  }
+}
+
+async function muatAntreanLoading() {
+  const role = getWorkflowRole();
+  if (role === 'other') return;
+  let query = _supabase.from('transaksi_pengiriman_checklist')
+    .select('id, toko_id, no_nota, nama_agen, items, status, checker_name, cashier_name, created_at')
+    .eq('toko_id', tokoIdGlobal)
+    .in('status', ['awaiting_checker', 'awaiting_cashier'])
+    .order('created_at', { ascending: true });
+  if (role === 'checker') query = query.eq('status', 'awaiting_checker');
+  if (role === 'cashier') query = query.eq('status', 'awaiting_cashier');
+
+  const { data, error } = await query;
+  if (error) {
+    showToast('Gagal memuat checklist', error.message, 'var(--orange)');
+    return;
+  }
+  workflowQueue = data || [];
+  renderLoadingWorkflow();
+}
+
+async function pilihDraftLoading(id) {
+  const selected = workflowQueue.find((record) => record.id === id) || null;
+  const previousWorkflow = activeLoadingWorkflow;
+  if (!selected) {
+    if (activeWorkflowCartId) {
+      keranjangKirim = [];
+      keranjangRetur = [];
+      activeWorkflowCartId = null;
+      activePosDraftCreated = false;
+      renderKeranjang();
+    }
+    activeLoadingWorkflow = null;
+    renderLoadingWorkflow();
+    return;
+  }
+  const selectedType = selected.items?.jenis_transaksi || 'kirim_agen';
+  const isStorePayment = selectedType === 'belanja_toko' && selected.status === 'awaiting_cashier';
+  if ((keranjangKirim.length || keranjangRetur.length)
+      && activeWorkflowCartId !== selected.id
+      && !confirm('Keranjang saat ini akan diganti dengan antrean yang dipilih. Lanjutkan?')) {
+    document.getElementById('loadingWorkflowSelect').value = previousWorkflow?.id || '';
+    return;
+  }
+  activeLoadingWorkflow = selected;
+  activePosWorkflow = null;
+  activePosDraftCreated = !isStorePayment;
+  if (isStorePayment) {
+    activeWorkflowCartId = null;
+    keranjangKirim = [];
+    keranjangRetur = [];
+  } else {
+    const matchedAgen = listAgenAll.find((agent) => agent.nama_agen.toLowerCase() === String(selected.nama_agen || '').toLowerCase());
+    if (matchedAgen) {
+      selectPelanggan(matchedAgen.id, matchedAgen.nama_agen);
+    } else if (String(selected.nama_agen || '').toLowerCase() === 'umum') {
+      selectPelanggan('umum', 'Umum');
+    } else {
+      showToast('Agen tidak ditemukan', `Agen "${selected.nama_agen}" tidak ada di master agen.`, 'var(--orange)');
+      activeLoadingWorkflow = previousWorkflow;
+      document.getElementById('loadingWorkflowSelect').value = previousWorkflow?.id || '';
+      return;
+    }
+    keranjangKirim = Array.isArray(selected.items?.kirim) ? selected.items.kirim.map((item) => ({ ...item })) : [];
+    keranjangRetur = Array.isArray(selected.items?.retur) ? selected.items.retur.map((item) => ({ ...item })) : [];
+    activeWorkflowCartId = selected.id;
+    activePendingType = selectedType;
+    noStrukAktif = selected.no_nota;
+    document.getElementById('lblFaktur').textContent = noStrukAktif;
+  }
+  renderKeranjang();
+  renderLoadingWorkflow();
+}
+
+function setLoadingItemCheck(index, stage, checked) {
+  const item = getWorkflowItems()[index];
+  if (!item || !['checker', 'cashier'].includes(stage)) return;
+  item[stage === 'checker' ? 'checkerChecked' : 'cashierChecked'] = checked;
+  renderKeranjang();
+  renderLoadingWorkflow();
+}
+
+async function simpanDraftLoading() {
+  if (!['cashier', 'checker', 'admin'].includes(getWorkflowRole())) return;
+  if (activePosDraftCreated) return showToast('Antrean sudah dibuat', 'Mulai transaksi baru sebelum membuat antrean berikutnya.', 'var(--orange)');
+  if (!tokoIdGlobal) return showToast('Toko tidak tersedia', 'Silakan masuk kembali sebelum membuat antrean.', 'var(--orange)');
+  if (!keranjangKirim.length) return showToast('Barang kirim kosong', 'Tambahkan barang yang akan dimuat sebelum membuat antrean.', 'var(--orange)');
+  const selectedCustomer = JSON.parse(document.getElementById('inPelanggan').value || '{"nama":"Umum"}');
+  const workflowType = activePendingType || 'kirim_agen';
+  const payload = {
+    toko_id: tokoIdGlobal,
+    no_nota: noStrukAktif,
+    nama_agen: selectedCustomer.nama || 'Umum',
+    diskon: 0,
+    items: {
+      jenis_transaksi: workflowType,
+      pending_ids: [...window.activePendingIds],
+      kirim: keranjangKirim.map((item) => ({ ...item, checkerChecked: false, cashierChecked: false })),
+      retur: keranjangRetur.map((item) => ({ ...item }))
+    },
+    status: 'awaiting_checker',
+    created_by: currentUserId
+  };
+  const button = document.getElementById('btnDraftLoading');
+  button.disabled = true;
+  try {
+    const { data, error } = await _supabase.from('transaksi_pengiriman_checklist')
+      .insert([payload])
+      .select('id, toko_id, no_nota, nama_agen, items, status, checker_name, cashier_name, created_at')
+      .single();
+    if (error) throw error;
+    activeLoadingWorkflow = data;
+    activePosDraftCreated = true;
+    activeWorkflowCartId = data.id;
+    document.getElementById('btnBukaBayar').disabled = true;
+    button.textContent = 'Antrean dibuat';
+    renderKeranjang();
+    if (window.activePendingIds.length) {
+      const { error: deleteError } = await _supabase.from('pesanan_pending')
+        .delete().eq('toko_id', tokoIdGlobal).in('id', window.activePendingIds);
+      if (deleteError) {
+        showToast('Antrean dibuat, pending belum terhapus', deleteError.message, 'var(--orange)');
+      } else {
+        window.activePendingIds = [];
+      }
+    }
+    await muatAntreanLoading();
+    showToast(
+      'Antrean dibuat',
+      workflowType === 'belanja_toko'
+        ? `${data.no_nota} menunggu validasi checker sebelum pembayaran di POS.`
+        : `${data.no_nota} menunggu validasi checker sebelum diteruskan ke driver.`,
+      'var(--mint)'
+    );
+  } catch (error) {
+    showToast('Gagal membuat antrean', error.message || String(error), 'var(--orange)');
+  } finally {
+    button.disabled = activePosDraftCreated;
+  }
+}
+
+async function muatDraftBelanjaKeKasir() {
+  const workflow = activeLoadingWorkflow;
+  if (!workflow || workflow.status !== 'awaiting_cashier'
+      || (workflow.items?.jenis_transaksi || 'kirim_agen') !== 'belanja_toko'
+      || !['cashier', 'admin'].includes(getWorkflowRole())) return;
+  if (activePosDraftCreated) {
+    return showToast('Selesaikan antrean aktif', 'Selesaikan atau reset antrean yang sedang diproses sebelum membuka belanja lain.', 'var(--orange)');
+  }
+  if (activePosWorkflow?.id === workflow.id) {
+    return showToast('Belanja sudah dimuat', 'Lanjutkan ke pembayaran untuk menyelesaikan antrean ini.', 'var(--mint)');
+  }
+  if (isEditMode) return showToast('Nota lama sedang diedit', 'Selesaikan atau tinggalkan mode edit sebelum memuat belanja.', 'var(--orange)');
+  if ((keranjangKirim.length || keranjangRetur.length)
+      && !confirm('Keranjang saat ini akan diganti dengan belanja yang sudah divalidasi checker. Lanjutkan?')) return;
+
+  const payload = workflow.items;
+  if (!Array.isArray(payload.kirim) || payload.kirim.length === 0) {
+    return showToast('Data belanja tidak valid', 'Antrean tidak memiliki barang untuk dibayar.', 'var(--orange)');
+  }
+  const matchedAgen = listAgenAll.find((agent) => agent.nama_agen.toLowerCase() === String(workflow.nama_agen || '').toLowerCase());
+  if (!matchedAgen) return showToast('Agen tidak ditemukan', `Agen "${workflow.nama_agen}" tidak ada di master agen.`, 'var(--orange)');
+
+  selectPelanggan(matchedAgen.id, matchedAgen.nama_agen);
+  keranjangKirim = payload.kirim.map((item) => ({ ...item }));
+  keranjangRetur = (Array.isArray(payload.retur) ? payload.retur : []).map((item) => ({ ...item }));
+  window.activePendingIds = Array.isArray(payload.pending_ids) ? [...payload.pending_ids] : [];
+  activePendingType = 'belanja_toko';
+  activePosWorkflow = workflow;
+  activeWorkflowCartId = workflow.id;
+  activePosDraftCreated = false;
+  isEditMode = false;
+  originalNotaData = null;
+  noStrukAktif = workflow.no_nota;
+  document.getElementById('lblFaktur').textContent = noStrukAktif;
+  document.getElementById('inBayar').value = '0';
+  document.getElementById('inTransfer').value = '0';
+  document.getElementById('cbTidakTitip').checked = false;
+  togglePembayaran();
+  document.getElementById('btnBukaBayar').disabled = false;
+  renderKeranjang();
+  renderLoadingWorkflow();
+  showToast('Belanja siap dibayar', `${workflow.no_nota} sudah divalidasi checker.`, 'var(--mint)');
+}
+
+function prosesWorkflowLoading() {
+  const workflow = activeLoadingWorkflow;
+  if ((workflow?.items?.jenis_transaksi || 'kirim_agen') === 'belanja_toko'
+      && workflow.status === 'awaiting_cashier'
+      && ['cashier', 'admin'].includes(getWorkflowRole())) {
+    return muatDraftBelanjaKeKasir();
+  }
+  return simpanChecklistLoading();
+}
+
+async function simpanChecklistLoading() {
+  const workflow = activeLoadingWorkflow;
+  if (!workflow) return;
+  const role = getWorkflowRole();
+  const stage = workflow.status === 'awaiting_checker' && (role === 'checker' || role === 'admin')
+    ? 'checker'
+    : workflow.status === 'awaiting_cashier' && (role === 'cashier' || role === 'admin')
+      ? 'cashier'
+      : '';
+  const items = getWorkflowItems();
+  if (!stage || !items.length || items.some((item) => !item[stage === 'checker' ? 'checkerChecked' : 'cashierChecked'])) {
+    return showToast('Checklist belum lengkap', 'Centang seluruh barang pada tahap Anda sebelum menyimpan.', 'var(--orange)');
+  }
+
+  const updates = {
+    items: workflow.items,
+    status: stage === 'checker' ? 'awaiting_cashier' : 'ready_for_driver',
+    updated_at: new Date().toISOString()
+  };
+  if (stage === 'checker') updates.checker_name = namaKasirGlobal;
+  else updates.cashier_name = namaKasirGlobal;
+
+  const button = document.getElementById('btnDraftLoading');
+  button.disabled = true;
+  try {
+    const { data: saved, error } = await _supabase.from('transaksi_pengiriman_checklist')
+      .update(updates)
+      .eq('id', workflow.id)
+      .eq('toko_id', tokoIdGlobal)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!saved) throw new Error('Antrean tidak ditemukan atau akses akun tidak diizinkan.');
+    if (stage === 'cashier' && (workflow.items?.jenis_transaksi || 'kirim_agen') === 'kirim_agen') {
+      const pendingIds = workflow.items?.pending_ids;
+      if (Array.isArray(pendingIds) && pendingIds.length) {
+        const { error: deleteError } = await _supabase.from('pesanan_pending')
+          .delete().eq('toko_id', tokoIdGlobal).in('id', pendingIds);
+        if (deleteError) {
+          showToast('Antrean diteruskan, pending belum terhapus', deleteError.message, 'var(--orange)');
+        }
+      }
+    }
+    activeLoadingWorkflow = null;
+    activeWorkflowCartId = null;
+    activePosDraftCreated = false;
+    keranjangKirim = [];
+    keranjangRetur = [];
+    renderKeranjang();
+    await muatAntreanLoading();
+    showToast('Checklist tersimpan', stage === 'checker' ? 'Antrean diteruskan ke akun kasir.' : 'Barang siap muncul pada akun driver.', 'var(--mint)');
+  } catch (error) {
+    showToast('Gagal menyimpan checklist', error.message || String(error), 'var(--orange)');
+    button.disabled = false;
+  }
 }
 
 async function muatDataNotaTerpilih() {
@@ -1231,7 +1567,7 @@ async function muatDataNotaTerpilih() {
     document.getElementById('cbTidakTitip').checked = tx.bayar_cash === 0 && tx.bayar_transfer === 0;
 
     togglePembayaran();
-    updateBonAgen();
+    updatePelangganPos();
     renderKeranjang();
     hideModal('modalNotaLama');
     showToast('Nota dimuat', `Nota ${selectedNo} siap diubah.`, 'var(--mint)');
@@ -1313,9 +1649,6 @@ async function buatGambarLaporan(dataStruk) {
 
   htmlContent += `<div class="garis"></div>`;
   if (dataStruk.ongkir > 0) htmlContent += `<div class="flex-row"><span>ONGKIR:</span><span>Rp ${dataStruk.ongkir.toLocaleString('id-ID')}</span></div>`;
-  const labelBonPrint = isDeposit ? 'DEPOSIT:' : 'BON LAMA:';
-  const valBonPrint = isDeposit ? `-Rp ${dataStruk.bl_input.toLocaleString('id-ID')}` : `Rp ${dataStruk.bl_input.toLocaleString('id-ID')}`;
-  htmlContent += `<div class="flex-row"><span>${labelBonPrint}</span><span>${valBonPrint}</span></div>`;
   htmlContent += `<div class="garis-tebal"></div><div class="flex-row" style="font-weight: bold; font-size: 16px;"><span>TOTAL TAGIHAN:</span><span>Rp ${dataStruk.tagihanBersih.toLocaleString('id-ID')}</span></div><div class="garis"></div>`;
   htmlContent += `<div class="flex-row"><span>Bayar CASH:</span><span>Rp ${dataStruk.cash.toLocaleString('id-ID')}</span></div><div class="flex-row"><span>Bayar TRF:</span><span>Rp ${dataStruk.trf.toLocaleString('id-ID')}</span></div><div class="garis"></div>`;
   const labelSisa = dataStruk.sisa < 0 ? 'DEPOSIT:' : 'SISA BON:';
@@ -1338,6 +1671,18 @@ async function buatGambarLaporan(dataStruk) {
 }
 
 async function simpanTransaksi() {
+  if (activePosDraftCreated) {
+    showToast('Transaksi menunggu checker', 'Selesaikan checklist checker dan kasir sebelum transaksi diproses.', 'var(--orange)');
+    return;
+  }
+  if (window.activePendingIds.length && !activePosWorkflow) {
+    showToast('Pesanan pending belum divalidasi', 'Kirim pesanan ke antrean checker sebelum melanjutkan pembayaran.', 'var(--orange)');
+    return;
+  }
+  if (activePosWorkflow && (activePosWorkflow.items?.jenis_transaksi || 'kirim_agen') !== 'belanja_toko') {
+    showToast('Pembayaran dilakukan driver', 'Pesanan kirim agen dilanjutkan melalui Bon Karyawan setelah checklist checker dan kasir.', 'var(--orange)');
+    return;
+  }
   const errorList = [];
   const agRaw = document.getElementById('inPelanggan').value;
   if (!agRaw) return alert('Pilih agen/umum terlebih dahulu!');
@@ -1370,11 +1715,15 @@ async function simpanTransaksi() {
   const tglIndo = `${d}-${m}-${y}`;
   const tk = totalKirimVal;
   const tr = totalReturVal;
-  const bl_input = getAngka('inputBonLama');
-  const bl_actual = isDeposit ? -bl_input : bl_input;
+  const diskon = 0;
+  const bl_actual = 0;
   const ongkir = getAngka('inputOngkir');
-  const tagihanBersih = tk - tr - ongkir + bl_actual;
+  const tagihanBersih = tk - tr - ongkir;
   const sisa = tagihanBersih - cash - trf;
+  const saldoNotaLama = isEditMode && originalNotaData && originalNotaData.tx.nama_agen === ag
+    ? Number(originalNotaData.tx.sisa_akhir) || 0
+    : 0;
+  const saldoAgenBaru = (Number(databaseSaldoBon[agenObj.id]) || 0) - saldoNotaLama + sisa;
 
   const lebar = parseInt(document.getElementById('inUkuranKertas').value, 10);
   const buatBaris = (l, r) => l + ' '.repeat(Math.max(1, lebar - l.length - String(r).length)) + r + '\n';
@@ -1394,42 +1743,39 @@ async function simpanTransaksi() {
   }
   p += garisStrip;
   if (ongkir > 0) p += buatBaris('ONGKIR:', `Rp ${ongkir.toLocaleString('id-ID')}`);
-  p += buatBaris(isDeposit ? 'DEPOSIT:' : 'BON LAMA:', isDeposit ? `-Rp ${bl_input.toLocaleString('id-ID')}` : `Rp ${bl_input.toLocaleString('id-ID')}`);
   p += garisSamaDengan + '\x1B\x45\x01' + buatBaris('TOTAL TAGIHAN:', `Rp ${tagihanBersih.toLocaleString('id-ID')}`) + '\x1B\x45\x00' + garisStrip;
   p += buatBaris('Bayar CASH:', `Rp ${cash.toLocaleString('id-ID')}`) + buatBaris('Bayar TRF:', `Rp ${trf.toLocaleString('id-ID')}`) + garisStrip;
   p += `\x1B\x45\x01\x1B\x21\x10` + buatBaris(sisa < 0 ? 'DEPOSIT:' : 'SISA BON:', `Rp ${Math.abs(sisa).toLocaleString('id-ID')}`) + `\x1B\x45\x00\x1B\x21\x00\n\n\x1B\x61\x01\x1B\x21\x00\n${footerTokoGlobal}\n\n\n\n\x1B\x56\x41\x03`;
 
+  const saveGuard = window.NewboardApp.createWriteGuard();
+  const { adjustStoreNumber } = window.NewboardApp;
   try {
     if (isEditMode && originalNotaData) {
       for (const oldDetail of originalNotaData.details) {
         const masterBrg = barangStokList.find((b) => b.nama_barang === oldDetail.nama_barang);
         if (masterBrg) {
           const revertQty = oldDetail.tipe === 'Kirim' ? Number(oldDetail.qty) : -Math.abs(Number(oldDetail.qty));
-          const { data: brgLama } = await _supabase.from('barang').select('id, stok_sekarang').eq('id', masterBrg.id).single();
-          if (brgLama) await _supabase.from('barang').update({ stok_sekarang: (Number(brgLama.stok_sekarang) || 0) + revertQty }).eq('id', masterBrg.id);
+          await adjustStoreNumber(_supabase, saveGuard, 'barang', masterBrg.id, tokoIdGlobal, 'stok_sekarang', revertQty);
         }
       }
-      await _supabase.from('transaksi_pengiriman_detail').delete().eq('no_nota', noStrukAktif);
-      const { error: errUpdate } = await _supabase.from('transaksi_pengiriman').update({
+      await saveGuard.write(_supabase.from('transaksi_pengiriman_detail').delete().eq('toko_id', tokoIdGlobal).eq('no_nota', noStrukAktif));
+      await saveGuard.write(_supabase.from('transaksi_pengiriman').update({
         nama_agen: ag, tanggal: tglInput, driver_1: kasirVal, driver_2: checkerVal, plat_nomor: mobil,
-        total_kirim: tk, total_retur: tr, bon_lama: bl_actual, ongkir, bayar_cash: cash, bayar_transfer: trf, sisa_akhir: sisa
-      }).eq('no_nota', noStrukAktif);
-      if (errUpdate) throw new Error(errUpdate.message);
+        total_kirim: tk, total_retur: tr, bon_lama: bl_actual, ongkir, diskon, bayar_cash: cash, bayar_transfer: trf, sisa_akhir: sisa
+      }).eq('toko_id', tokoIdGlobal).eq('no_nota', noStrukAktif));
     } else {
-      const { error: errTx } = await _supabase.from('transaksi_pengiriman').insert([{
+      await saveGuard.write(_supabase.from('transaksi_pengiriman').insert([{
         toko_id: tokoIdGlobal, no_nota: noStrukAktif, nama_agen: ag, tanggal: tglInput,
-        driver_1: kasirVal, driver_2: checkerVal, plat_nomor: mobil, total_kirim: tk, total_retur: tr,
+        driver_1: kasirVal, driver_2: checkerVal, plat_nomor: mobil, total_kirim: tk, total_retur: tr, diskon,
         bon_lama: bl_actual, ongkir, bayar_cash: cash, bayar_transfer: trf, sisa_akhir: sisa
-      }]);
-      if (errTx) throw new Error(errTx.message);
+      }]));
     }
 
     const details = [
       ...keranjangKirim.map((i) => ({ toko_id: tokoIdGlobal, no_nota: noStrukAktif, nama_barang: i.nama, qty: Number(i.qty_base) || Number(i.qty) || 0, satuan: 'pcs', tipe: 'Kirim', harga_satuan: i.harga, subtotal: i.total })),
       ...keranjangRetur.map((i) => ({ toko_id: tokoIdGlobal, no_nota: noStrukAktif, nama_barang: i.nama, qty: Number(i.qty_base) || Number(i.qty) || 0, satuan: 'pcs', tipe: 'Retur', harga_satuan: i.harga, subtotal: i.total }))
     ];
-    const { error: detailError } = await _supabase.from('transaksi_pengiriman_detail').insert(details);
-    if (detailError) throw new Error(detailError.message);
+    await saveGuard.write(_supabase.from('transaksi_pengiriman_detail').insert(details));
 
     const allItems = [
       ...keranjangKirim.map((i) => ({ id: i.id, nama: i.nama, qtyFix: Number(i.qty_base) || Number(i.qty) || 0 })),
@@ -1442,17 +1788,42 @@ async function simpanTransaksi() {
         if (f) targetId = f.id;
       }
       if (targetId) {
-        const { data: brgList } = await _supabase.from('barang').select('id, stok_sekarang').eq('id', targetId);
-        if (brgList && brgList.length > 0) {
-          await _supabase.from('barang').update({ stok_sekarang: (Number(brgList[0].stok_sekarang) || 0) - item.qtyFix }).eq('id', targetId);
-        }
+        await adjustStoreNumber(_supabase, saveGuard, 'barang', targetId, tokoIdGlobal, 'stok_sekarang', -item.qtyFix);
       }
     }
 
-    await _supabase.from('agen').update({ saldo_bon: sisa }).eq('nama_agen', ag);
+    if (agenObj.id !== 'umum') {
+      await adjustStoreNumber(_supabase, saveGuard, 'agen', agenObj.id, tokoIdGlobal, 'saldo_bon',
+        sisa - saldoNotaLama, Number(databaseSaldoBon[agenObj.id]) || 0);
+      databaseSaldoBon[agenObj.id] = saldoAgenBaru;
+    }
+
+    if (activePosWorkflow) {
+      const completedWorkflow = await saveGuard.write(_supabase
+        .from('transaksi_pengiriman_checklist')
+        .update({
+          status: 'completed',
+          cashier_name: namaKasirGlobal,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', activePosWorkflow.id)
+        .eq('toko_id', tokoIdGlobal)
+        .eq('status', 'awaiting_cashier')
+        .select('id')
+        .maybeSingle());
+      if (!completedWorkflow) throw new Error('Transaksi tersimpan, tetapi antrean belanja di toko tidak ditemukan untuk diselesaikan.');
+      const completedWorkflowId = activePosWorkflow.id;
+      activePosWorkflow = null;
+      activeWorkflowCartId = null;
+      activePosDraftCreated = false;
+      activeLoadingWorkflow = null;
+      workflowQueue = workflowQueue.filter((record) => record.id !== completedWorkflowId);
+      renderLoadingWorkflow();
+    }
 
     if (window.activePendingIds.length) {
-      await _supabase.from('pesanan_pending').delete().eq('toko_id', tokoIdGlobal).in('id', window.activePendingIds);
+      await saveGuard.write(_supabase.from('pesanan_pending')
+        .delete().eq('toko_id', tokoIdGlobal).in('id', window.activePendingIds));
       window.activePendingIds = [];
     }
 
@@ -1470,14 +1841,14 @@ async function simpanTransaksi() {
     btn.textContent = 'MEMBUAT STRUK DIGITAL...';
     await buatGambarLaporan({
       noNota: noStrukAktif, tglIndo, ag, kasirVal, checkerVal, mobil,
-      itemsKirim: keranjangKirim, itemsRetur: keranjangRetur, tk, tr, ongkir, bl_input, tagihanBersih, cash, trf, sisa
+      itemsKirim: keranjangKirim, itemsRetur: keranjangRetur, tk, tr, ongkir, tagihanBersih, cash, trf, sisa
     });
     await muatDropdownNotaTerakhir();
   } catch (e) {
-    showToast('Database error', e.message || String(e), 'var(--orange)');
+    showToast('Penyimpanan atau pencetakan gagal', saveGuard.failureMessage(e), 'var(--orange)');
   } finally {
     btn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Simpan &amp; Print</span>';
-    btn.disabled = false;
+    btn.disabled = saveGuard.needsReview;
     lucide.createIcons();
   }
 }
@@ -1573,6 +1944,15 @@ async function muatPesananPendingById(pendingIds) {
   if (pesanan.some((o) => String(o.nama_pelanggan || '').trim().toLowerCase() !== namaPelanggan.toLowerCase())) {
     throw new Error('Pesanan yang dipilih harus berasal dari agen yang sama.');
   }
+  const workflowTypes = new Set(pesanan.map((order) => {
+    let orderItems = order.keranjang_json || [];
+    if (typeof orderItems === 'string') {
+      try { orderItems = JSON.parse(orderItems); } catch { orderItems = []; }
+    }
+    const type = Array.isArray(orderItems) ? orderItems[0]?.workflow_type : null;
+    return type === 'belanja_toko' ? 'belanja_toko' : 'kirim_agen';
+  }));
+  if (workflowTypes.size > 1) throw new Error('Pesanan kirim agen dan belanja di toko tidak dapat digabung dalam satu nota.');
 
   const matchedAgen = listAgenAll.find((a) => a.nama_agen.toLowerCase() === namaPelanggan.toLowerCase());
   if (!matchedAgen) throw new Error(`Agen "${namaPelanggan}" tidak ditemukan di master agen.`);
@@ -1599,10 +1979,11 @@ async function muatPesananPendingById(pendingIds) {
 
   keranjangKirim = importedKirim;
   keranjangRetur = importedRetur;
+  activePendingType = [...workflowTypes][0] || 'kirim_agen';
   window.activePendingIds = pesanan.map((o) => o.id);
   renderKeranjang();
   const notif = document.getElementById('notifPesananPending');
-  notif.textContent = `${pesanan.length} pesanan untuk ${namaPelanggan} sudah dimuat. Pesanan akan dihapus setelah transaksi disimpan.`;
+  notif.textContent = `${pesanan.length} pesanan ${activePendingType === 'belanja_toko' ? 'belanja di toko' : 'kirim agen'} untuk ${namaPelanggan} sudah dimuat. Kirim ke antrean checker sebelum diproses.`;
   notif.classList.remove('hidden');
   window.history.replaceState({}, '', window.location.pathname);
 }
@@ -1636,7 +2017,8 @@ async function muatDropdown() {
     listAgenAll.forEach((a) => {
       if ((a.tipe_agen || '').toLowerCase().includes('supplier')) return;
       selAgen.options.add(new Option(a.nama_agen, JSON.stringify({ id: a.id, nama: a.nama_agen })));
-      databaseHarga[a.id] = { bon: a.saldo_bon || 0 };
+      databaseHarga[a.id] = {};
+      databaseSaldoBon[a.id] = Number(a.saldo_bon) || 0;
     });
   }
 
@@ -1682,6 +2064,8 @@ async function verifikasiSesi() {
 
     tokoIdGlobal = ctx.profile?.toko_id || null;
     namaKasirGlobal = ctx.profile?.nama_lengkap || 'Kasir';
+    currentUserRole = String(ctx.profile?.role || '').toLowerCase();
+    currentUserId = ctx.user?.id || null;
     const kasirNama = namaKasirGlobal.split(' ')[0];
     document.getElementById('inKasir').value = kasirNama;
     document.getElementById('lblPenerima').textContent = kasirNama;
@@ -1695,6 +2079,7 @@ async function verifikasiSesi() {
 
     buatNoStruk();
     await muatDropdown();
+    await muatAntreanLoading();
     const pendingIds = new URLSearchParams(window.location.search).getAll('pending');
     if (pendingIds.length) await muatPesananPendingById(pendingIds);
   } catch (e) {

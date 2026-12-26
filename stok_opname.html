@@ -316,12 +316,8 @@ function renderProducts() {
 }
 
 async function loadProducts() {
-  const { data, error } = await _supabase
-    .from('barang')
-    .select('id, toko_id, kode_barang, nama_barang, kategori, satuan_jenis, stok_sekarang')
-    .eq('toko_id', state.tokoId)
-    .order('nama_barang');
-  if (error) throw error;
+  const data = await window.NewboardApp.fetchStoreRows(_supabase, 'barang', state.tokoId);
+  data.sort((a, b) => String(a.nama_barang || '').localeCompare(String(b.nama_barang || ''), 'id'));
 
   state.products = (data || []).map((item) => {
     const currentStock = Number(item.stok_sekarang ?? 0);

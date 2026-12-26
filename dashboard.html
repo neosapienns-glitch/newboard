@@ -945,24 +945,14 @@ modulesModal.addEventListener('click', (e) => {
   if (e.target === modulesModal) modulesModal.classList.add('hidden');
 });
 
-async function safeQuery(promise) {
-  try {
-    const res = await promise;
-    return res?.data || [];
-  } catch (e) {
-    return [];
-  }
-}
-
 async function initDashboard() {
+  const ctx = await requireAuthContext(_supabase);
+  if (!ctx) return;
   const cachedDash = getPageCache('dashboard');
   if (cachedDash) {
     Object.assign(state, cachedDash);
     renderDashboardUI();
   }
-
-  const ctx = await requireAuthContext(_supabase);
-  if (!ctx) return;
 
   state.toko = ctx.toko;
   state.profile = ctx.profile;
@@ -972,17 +962,17 @@ async function initDashboard() {
 
   const tokoId = ctx.profile?.toko_id;
   if (tokoId) {
-    const [kirimHead, kirimDet, pbHead, pbDet, brg, agn, driver, bahan, pending] = await Promise.all([
-      safeQuery(_supabase.from('transaksi_pengiriman').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('transaksi_pengiriman_detail').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('pembelian_header').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('pembelian_detail').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('barang').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('agen').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('rekap_laporan_driver').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('stok_keluar_bahan').select('*').eq('toko_id', tokoId)),
-      safeQuery(_supabase.from('pesanan_pending').select('id').eq('toko_id', tokoId))
-    ]);
+    const tables = ['transaksi_pengiriman', 'transaksi_pengiriman_detail', 'pembelian_header',
+      'pembelian_detail', 'barang', 'agen', 'rekap_laporan_driver', 'stok_keluar_bahan', 'pesanan_pending'];
+    const failedTables = [];
+    const [kirimHead, kirimDet, pbHead, pbDet, brg, agn, driver, bahan, pending] =
+      await Promise.all(tables.map(async table => {
+        try { return await window.NewboardApp.fetchStoreRows(_supabase, table, tokoId); }
+        catch (error) { failedTables.push(table); return []; }
+      }));
+    if (failedTables.length) {
+      window.NewboardApp.showDataWarning('Dashboard belum lengkap. Beberapa data gagal dimuat. Muat ulang sebelum menggunakan ringkasan.');
+    }
 
     state.kirimHeader = kirimHead;
     state.kirimDetail = kirimDet;
@@ -994,7 +984,7 @@ async function initDashboard() {
     state.stokKeluarBahan = bahan;
     state.pending = pending;
 
-    setPageCache('dashboard', {
+    if (!failedTables.length) setPageCache('dashboard', {
       kirimHeader: kirimHead,
       kirimDetail: kirimDet,
       pbHeader: pbHead,
@@ -1010,7 +1000,7 @@ async function initDashboard() {
   renderDashboardUI();
 }
 
-initDashboard();
+initDashboard().catch(() => window.NewboardApp.showDataWarning('Dashboard gagal dimuat lengkap. Data yang tampil mungkin lama. Muat ulang halaman.'));
 </script>
 </body>
 </html>

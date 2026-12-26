@@ -321,8 +321,9 @@ async function verifikasiSesi() {
 }
 
 async function muatDataKaryawan() {
-  const { data } = await _supabase.from('karyawan').select('*').eq('toko_id', tokoIdGlobal).order('nama_karyawan');
+  const { data, error } = await _supabase.from('karyawan').select('*').eq('toko_id', tokoIdGlobal).order('nama_karyawan');
   const tbody = document.getElementById('isiTabelKaryawan');
+  if (error) { tbody.textContent = 'Data karyawan gagal dimuat.'; return; }
   document.getElementById('hero-kar-count').textContent = (data || []).length;
   if (!data || data.length === 0) {
     tbody.innerHTML = '<tr><td colspan="3" class="text-center py-6" style="color:var(--ts)">Belum ada data karyawan terdaftar.</td></tr>';
@@ -354,14 +355,16 @@ async function tambahKaryawan() {
 
 async function hapusKaryawan(id) {
   if (!confirm('Yakin ingin menghapus data karyawan ini?')) return;
-  await _supabase.from('karyawan').delete().eq('id', id);
+  const { data, error } = await _supabase.from('karyawan').delete().eq('id', id).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+  if (error || !data) return showToast('Gagal menghapus', error?.message || 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   await muatDataKaryawan();
   showToast('Karyawan dihapus', 'Data karyawan diperbarui.', 'var(--mint)');
 }
 
 async function muatDataKendaraan() {
-  const { data } = await _supabase.from('kendaraan').select('*').eq('toko_id', tokoIdGlobal).order('plat_nomor');
+  const { data, error } = await _supabase.from('kendaraan').select('*').eq('toko_id', tokoIdGlobal).order('plat_nomor');
   const tbody = document.getElementById('isiTabelKendaraan');
+  if (error) { tbody.textContent = 'Data kendaraan gagal dimuat.'; return; }
   document.getElementById('hero-arm-count').textContent = (data || []).length;
   if (!data || data.length === 0) {
     tbody.innerHTML = '<tr><td colspan="3" class="text-center py-6" style="color:var(--ts)">Belum ada data kendaraan terdaftar.</td></tr>';
@@ -393,17 +396,24 @@ async function tambahKendaraan() {
 
 async function hapusKendaraan(id) {
   if (!confirm('Yakin ingin menghapus data kendaraan ini?')) return;
-  await _supabase.from('kendaraan').delete().eq('id', id);
+  const { data, error } = await _supabase.from('kendaraan').delete().eq('id', id).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+  if (error || !data) return showToast('Gagal menghapus', error?.message || 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   await muatDataKendaraan();
   showToast('Kendaraan dihapus', 'Data armada diperbarui.', 'var(--mint)');
 }
 
+let savingSettings = false;
 async function simpanPengaturan() {
+  if (savingSettings) return;
+  savingSettings = true;
+  const buttons = ['btnSimpan1', 'btnSimpan2', 'btnSimpan3'].map(id => document.getElementById(id)).filter(Boolean);
+  buttons.forEach(button => { button.disabled = true; });
   try {
     let finalLogoUrl = null;
     if (fileLogoBaru) {
       const fileName = `${Date.now()}_${fileLogoBaru.name}`;
-      await _supabase.storage.from('logos').upload(fileName, fileLogoBaru);
+      const { error: uploadError } = await _supabase.storage.from('logos').upload(fileName, fileLogoBaru);
+      if (uploadError) throw uploadError;
       finalLogoUrl = _supabase.storage.from('logos').getPublicUrl(fileName).data.publicUrl;
     }
     const dataUpdate = {
@@ -416,11 +426,16 @@ async function simpanPengaturan() {
       footer_struk: document.getElementById('inputFooter').value.trim()
     };
     if (finalLogoUrl) dataUpdate.logo_url = finalLogoUrl;
-    await _supabase.from('toko').update(dataUpdate).eq('id', tokoIdGlobal);
+    const { data, error } = await _supabase.from('toko').update(dataUpdate).eq('id', tokoIdGlobal).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Toko tidak ditemukan atau akses ditolak.');
     showToast('Pengaturan tersimpan', 'Perubahan toko berhasil disimpan.', 'var(--mint)');
     setTimeout(() => window.location.reload(), 650);
   } catch (e) {
     showToast('Gagal menyimpan', e.message, 'var(--orange)');
+  } finally {
+    savingSettings = false;
+    buttons.forEach(button => { button.disabled = false; });
   }
 }
 

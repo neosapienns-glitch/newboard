@@ -389,40 +389,16 @@
         throw new Error('Nama lengkap minimal 2 karakter.');
       }
 
-      let tokoIdTarget = null;
+      let namaTokoBaru = null;
       if (regType === 'staff') {
-        const kode = inputStoreCode.value.trim();
-        if (!kode) {
-          inputStoreCode.classList.add('has-error');
-          throw new Error('Masukkan Kode Toko Unik dari Pengaturan Toko.');
-        }
-        const { data: tokoFound, error: tokoErr } = await _supabase
-          .from('toko')
-          .select('id, nama_toko')
-          .eq('id', kode)
-          .maybeSingle();
-        if (tokoErr || !tokoFound) {
-          inputStoreCode.classList.add('has-error');
-          throw new Error('Kode Toko tidak ditemukan. Periksa kembali kode dari admin toko.');
-        }
-        tokoIdTarget = tokoFound.id;
+        throw new Error('Pendaftaran staf memerlukan undangan administrator. Hubungi pemilik toko.');
       } else {
         const namaToko = inputStoreName.value.trim();
         if (namaToko.length < 2) {
           inputStoreName.classList.add('has-error');
           throw new Error('Nama Toko minimal 2 karakter.');
         }
-        const newTokoId =
-          typeof crypto !== 'undefined' && crypto.randomUUID
-            ? crypto.randomUUID()
-            : 'toko_' + Date.now();
-        const { data: createdToko, error: createTokoErr } = await _supabase
-          .from('toko')
-          .insert([{ id: newTokoId, nama_toko: namaToko }])
-          .select('id')
-          .single();
-        if (createTokoErr) throw createTokoErr;
-        tokoIdTarget = createdToko.id;
+        namaTokoBaru = namaToko;
       }
 
       const { data: signUpData, error: signUpErr } = await _supabase.auth.signUp({
@@ -431,21 +407,13 @@
         options: {
           data: {
             nama_lengkap: nama,
-            toko_id: tokoIdTarget
+            nama_toko: namaTokoBaru
           }
         }
       });
       if (signUpErr) throw signUpErr;
-
-      if (signUpData?.user) {
-        await _supabase.from('profiles').upsert([
-          {
-            id: signUpData.user.id,
-            toko_id: tokoIdTarget,
-            nama_lengkap: nama,
-            role: regType === 'owner' ? 'Admin' : 'Kasir'
-          }
-        ]);
+      if (!signUpData?.user || (Array.isArray(signUpData.user.identities) && !signUpData.user.identities.length)) {
+        throw new Error('Pendaftaran tidak menghasilkan akun baru. Coba masuk atau hubungi administrator untuk memeriksa toko.');
       }
 
       if (signUpData?.session) {
@@ -454,7 +422,7 @@
           window.location.replace('dashboard.html');
         }, 450);
       } else {
-        showAlert('Akun berhasil dibuat! Silakan cek email untuk verifikasi lalu masuk.', 'success');
+        showAlert('Periksa email untuk verifikasi. Jika profil belum tersedia setelah masuk, hubungi administrator.', 'success');
         setMode('login');
       }
     } catch (err) {

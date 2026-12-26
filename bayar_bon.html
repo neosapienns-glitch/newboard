@@ -318,15 +318,21 @@ async function simpanPembayaran() {
 
   const bonLama = listAgen[ag] || 0;
   const sisaAkhir = bonLama - cash - trf;
+  const agentIds = Object.keys(listAgenIdMap).filter(id => listAgenIdMap[id] === ag);
+  if (agentIds.length !== 1) return showToast('Agen tidak unik', 'Periksa data agen sebelum membayar.', 'var(--orange)');
+  const saveGuard = window.NewboardApp.createWriteGuard();
+  const { checkedQuery, adjustStoreNumber } = window.NewboardApp;
   const btn = document.getElementById('btnSimpan');
   btn.disabled = true;
   btn.textContent = 'MEMPROSES...';
 
   try {
-    const { data: nota } = await clientSupabase.from('transaksi_pengiriman').select('no_nota, id').eq('nama_agen', ag).eq('toko_id', profileTokoId).order('id', { ascending: false }).limit(1);
+    const nota = await checkedQuery(clientSupabase.from('transaksi_pengiriman').select('no_nota, id').eq('nama_agen', ag).eq('toko_id', profileTokoId).order('id', { ascending: false }).limit(1));
     const noNotaRef = (nota && nota.length > 0) ? nota[0].no_nota : 'NON-NOTA';
 
-    await clientSupabase.from('pembayaran_bon').insert([{
+    const currentAgent = await checkedQuery(clientSupabase.from('agen').select('saldo_bon').eq('id', agentIds[0]).eq('toko_id', profileTokoId).maybeSingle());
+    if (!currentAgent || Number(currentAgent.saldo_bon || 0) !== Number(bonLama)) throw new Error('Saldo berubah. Muat ulang data.');
+    await saveGuard.write(clientSupabase.from('pembayaran_bon').insert([{
       toko_id: profileTokoId,
       no_kuitansi: 'KWT-' + Date.now().toString().slice(-6),
       no_nota_referensi: noNotaRef,
@@ -337,19 +343,19 @@ async function simpanPembayaran() {
       bayar_transfer: trf,
       sisa_bon_akhir: sisaAkhir,
       keterangan: document.getElementById('inputKeterangan').value
-    }]);
+    }]));
 
-    await clientSupabase.from('agen').update({ saldo_bon: sisaAkhir }).eq('nama_agen', ag).eq('toko_id', profileTokoId);
+    await adjustStoreNumber(clientSupabase, saveGuard, 'agen', agentIds[0], profileTokoId, 'saldo_bon', -(cash + trf), bonLama);
     if (nota && nota.length > 0) {
-      await clientSupabase.from('transaksi_pengiriman').update({ sisa_akhir: sisaAkhir }).eq('id', nota[0].id).eq('toko_id', profileTokoId);
+      await saveGuard.write(clientSupabase.from('transaksi_pengiriman').update({ sisa_akhir: sisaAkhir }).eq('id', nota[0].id).eq('toko_id', profileTokoId));
     }
 
     showToast('Pembayaran tersimpan', `Nota Ref: ${noNotaRef}`, 'var(--mint)');
     resetForm();
     await initHalaman();
   } catch (e) {
-    showToast('Gagal menyimpan', e.message, 'var(--orange)');
-    btn.disabled = false;
+    showToast('Gagal menyimpan', saveGuard.failureMessage(e), 'var(--orange)');
+    btn.disabled = saveGuard.needsReview;
     btn.textContent = 'Simpan Pembayaran';
   }
 }
@@ -384,9 +390,9 @@ async function bukaStrukNota(noNota) {
       itemsRetur.forEach((i) => { s += `<div>[RETUR] ${i.nama_barang}</div><div class="struk-row struk-item-detail"><span>&nbsp;&nbsp;${i.qty} ${i.satuan} x ${(i.harga_satuan || 0).toLocaleString('id-ID')}</span><span>-${(i.subtotal || 0).toLocaleString('id-ID')}</span></div>`; });
       s += `<div class="struk-separator"></div><div class="struk-row"><span>TOTAL RETUR:</span><span>Rp ${(trx.total_retur || 0).toLocaleString('id-ID')}</span></div>`;
     }
-    const tagihanBersih = (trx.total_kirim || 0) - (trx.total_retur || 0) + (trx.bon_lama || 0);
+    const tagihanBersih = (trx.total_kirim || 0) - (trx.total_retur || 0) - (trx.diskon || 0) + (trx.bon_lama || 0);
     const bonLama = trx.bon_lama || 0;
-    s += `<br><div class="struk-row"><span>${bonLama < 0 ? 'DEPOSIT:' : 'BON LAMA:'}</span><span>Rp ${Math.abs(bonLama).toLocaleString('id-ID')}</span></div><div class="struk-double-separator"></div><div class="struk-row struk-bold"><span>TOTAL TAGIHAN:</span><span>Rp ${tagihanBersih.toLocaleString('id-ID')}</span></div><div class="struk-separator"></div><div class="struk-row"><span>Bayar CASH:</span><span>Rp ${(trx.bayar_cash || 0).toLocaleString('id-ID')}</span></div><div class="struk-row"><span>Bayar TRF:</span><span>Rp ${(trx.bayar_transfer || 0).toLocaleString('id-ID')}</span></div><div class="struk-separator"></div>`;
+    s += `<br><div class="struk-row"><span>${bonLama < 0 ? 'DEPOSIT:' : 'BON LAMA:'}</span><span>Rp ${Math.abs(bonLama).toLocaleString('id-ID')}</span></div>${trx.diskon ? `<div class="struk-row"><span>POTONGAN 5%:</span><span>-Rp ${trx.diskon.toLocaleString('id-ID')}</span></div>` : ''}<div class="struk-double-separator"></div><div class="struk-row struk-bold"><span>TOTAL TAGIHAN:</span><span>Rp ${tagihanBersih.toLocaleString('id-ID')}</span></div><div class="struk-separator"></div><div class="struk-row"><span>Bayar CASH:</span><span>Rp ${(trx.bayar_cash || 0).toLocaleString('id-ID')}</span></div><div class="struk-row"><span>Bayar TRF:</span><span>Rp ${(trx.bayar_transfer || 0).toLocaleString('id-ID')}</span></div><div class="struk-separator"></div>`;
     if (riwayatBayar && riwayatBayar.length > 0) {
       s += `<br><div class="struk-bold">RIWAYAT CICILAN:</div>`;
       [...riwayatBayar].sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal)).forEach((p) => {
@@ -411,7 +417,7 @@ function generateESCPOS(trx, detail, riwayatBayar, charWidth) {
   const drvGabung = trx.driver_2 ? `${trx.driver_1} / ${trx.driver_2}` : trx.driver_1;
   const itemsKirim = detail.filter((i) => i.tipe === 'Kirim');
   const itemsRetur = detail.filter((i) => i.tipe === 'Retur');
-  const tagihanBersih = (trx.total_kirim || 0) - (trx.total_retur || 0) + (trx.bon_lama || 0);
+  const tagihanBersih = (trx.total_kirim || 0) - (trx.total_retur || 0) - (trx.diskon || 0) + (trx.bon_lama || 0);
   const bonLama = trx.bon_lama || 0;
   const sisaAkhir = trx.sisa_akhir || 0;
   const separator = '-'.repeat(charWidth);
@@ -424,7 +430,9 @@ function generateESCPOS(trx, detail, riwayatBayar, charWidth) {
     itemsRetur.forEach((i) => { txt += `[RETUR] ${i.nama_barang}\n` + padLR(`  ${i.qty} ${i.satuan} x ${(i.harga_satuan || 0).toLocaleString('id-ID')}`, `-${(i.subtotal || 0).toLocaleString('id-ID')}`, charWidth) + '\n'; });
     txt += separator + '\n' + padLR('TOTAL RETUR:', `Rp ${(trx.total_retur || 0).toLocaleString('id-ID')}`, charWidth) + '\n';
   }
-  txt += '\n' + padLR(bonLama < 0 ? 'DEPOSIT:' : 'BON LAMA:', `Rp ${Math.abs(bonLama).toLocaleString('id-ID')}`, charWidth) + '\n' + doubleSeparator + '\n' + padLR('TOTAL TAGIHAN:', `Rp ${tagihanBersih.toLocaleString('id-ID')}`, charWidth) + '\n' + separator + '\n' + padLR('Bayar CASH:', `Rp ${(trx.bayar_cash || 0).toLocaleString('id-ID')}`, charWidth) + '\n' + padLR('Bayar TRF:', `Rp ${(trx.bayar_transfer || 0).toLocaleString('id-ID')}`, charWidth) + '\n' + separator + '\n';
+  txt += '\n' + padLR(bonLama < 0 ? 'DEPOSIT:' : 'BON LAMA:', `Rp ${Math.abs(bonLama).toLocaleString('id-ID')}`, charWidth) + '\n';
+  if (trx.diskon) txt += padLR('POTONGAN 5%:', `-${trx.diskon.toLocaleString('id-ID')}`, charWidth) + '\n';
+  txt += doubleSeparator + '\n' + padLR('TOTAL TAGIHAN:', `Rp ${tagihanBersih.toLocaleString('id-ID')}`, charWidth) + '\n' + separator + '\n' + padLR('Bayar CASH:', `Rp ${(trx.bayar_cash || 0).toLocaleString('id-ID')}`, charWidth) + '\n' + padLR('Bayar TRF:', `Rp ${(trx.bayar_transfer || 0).toLocaleString('id-ID')}`, charWidth) + '\n' + separator + '\n';
   txt += padLR(sisaAkhir < 0 ? 'DEPOSIT:' : 'SISA BON:', `Rp ${Math.abs(sisaAkhir).toLocaleString('id-ID')}`, charWidth) + '\n' + separator + `\n\x1B\x61\x01${namaTokoGlobal.toUpperCase()} SYSTEM\n\n\n\n\x1D\x56\x41\x03`;
   return txt;
 }

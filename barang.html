@@ -11,10 +11,21 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/theme.css">
 <style>
+  @media (min-width: 1181px) {
+    #app-workspace.layout {
+      grid-template-columns: minmax(0, 1fr) 315px;
+    }
+  }
   .barang-table-scroll {
     max-height: 348px;
     min-height: 220px;
+    overflow-x: auto;
     overflow-y: auto;
+  }
+  #tabelBarang th,
+  #tabelBarang td {
+    white-space: nowrap;
+    padding: 10px 11px;
   }
   @media (max-width: 640px) {
     .barang-desktop-only { display: none; }
@@ -665,9 +676,12 @@ function renderTabelBarang() {
   lucide.createIcons();
 }
 
+let stokSaatEdit;
 async function editBarang(id) {
-  const { data } = await _supabase.from('barang').select('*').eq('id', id).single();
+  const { data, error } = await _supabase.from('barang').select('*').eq('id', id).eq('toko_id', tokoIdGlobal).single();
+  if (error) return showToast('Gagal memuat barang', error.message, 'var(--orange)');
   if (!data) return;
+  stokSaatEdit = data.stok_sekarang;
   editId = data.id;
   document.getElementById('modalTitle').textContent = 'Edit Data Barang';
   document.getElementById('inKode').value = data.kode_barang || '';
@@ -718,7 +732,10 @@ async function simpanBarang() {
     let res;
     if (editId) {
       delete payload.id;
-      res = await _supabase.from('barang').update(payload).eq('id', editId);
+      let query = _supabase.from('barang').update(payload).eq('id', editId).eq('toko_id', tokoIdGlobal);
+      query = stokSaatEdit == null ? query.is('stok_sekarang', null) : query.eq('stok_sekarang', stokSaatEdit);
+      res = await query.select('id').maybeSingle();
+      if (!res.error && !res.data) throw new Error('Stok berubah atau akses ditolak. Muat ulang barang sebelum menyimpan.');
     } else {
       res = await _supabase.from('barang').insert([payload]);
     }
@@ -739,7 +756,8 @@ async function simpanBarang() {
 
 async function hapusBarang(id) {
   if (!confirm('Yakin ingin menghapus barang ini secara permanen?')) return;
-  await _supabase.from('barang').delete().eq('id', id);
+  const { data, error } = await _supabase.from('barang').delete().eq('id', id).eq('toko_id', tokoIdGlobal).select('id').maybeSingle();
+  if (error || !data) return showToast('Barang tidak dihapus', error?.message || 'Data tidak ditemukan atau akses ditolak.', 'var(--orange)');
   if (String(activePreviewId) === String(id)) {
     activePreviewId = null;
     renderAsideBarangPreview(null);

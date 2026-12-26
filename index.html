@@ -13,10 +13,11 @@
       <span style="font-size:20px;font-weight:700">P</span>
     </div>
     <div class="text-[16px] font-semibold" style="color:var(--dg)">PosApp Workspace</div>
-    <p class="text-[13px] mt-1 mb-5" style="color:var(--ts)">Memeriksa sesi login...</p>
+    <p id="sessionStatus" role="status" class="text-[13px] mt-1 mb-5" style="color:var(--ts)">Memeriksa sesi login...</p>
     <div class="flex justify-center gap-3 text-[13px] font-semibold">
       <a href="login.html" class="btn px-4 py-2" style="background:var(--dg);color:#fff">Masuk</a>
       <a href="dashboard.html" class="btn px-4 py-2" style="background:var(--soft);color:var(--dg)">Dashboard</a>
+      <button id="retrySession" type="button" hidden>Coba lagi</button>
     </div>
   </div>
   <script src="assets/app.js"></script>
@@ -24,10 +25,15 @@
     (async function () {
       try {
         const sb = window.NewboardApp.createSupabaseClient();
-        const { data } = await sb.auth.getSession();
+        if (!sb) throw new Error('SDK tidak tersedia.');
+        const { data, error } = await sb.auth.getSession();
+        if (error) throw error;
         window.location.replace(data?.session ? 'dashboard.html' : 'login.html');
       } catch (e) {
-        window.location.replace('login.html');
+        document.getElementById('sessionStatus').textContent = 'Sesi gagal diperiksa. Periksa koneksi lalu coba lagi.';
+        const retry = document.getElementById('retrySession');
+        retry.hidden = false;
+        retry.addEventListener('click', () => window.location.reload());
       }
     })();
   </script>

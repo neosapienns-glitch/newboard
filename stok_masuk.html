@@ -94,6 +94,30 @@
     font-weight: 700;
     cursor: pointer;
   }
+  .bon-qty-input {
+    width: 54px;
+    padding: 2px 5px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    border: 1px dashed #9fb1a7;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.85);
+    color: inherit;
+    font-family: 'Courier Prime', monospace;
+    transition: all 0.15s ease;
+  }
+  .bon-qty-input:hover {
+    border-color: var(--dg);
+    background: #fff;
+  }
+  .bon-qty-input:focus {
+    outline: none;
+    border-style: solid;
+    border-color: var(--dg);
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(167, 243, 208, 0.45);
+  }
   @media print {
     @page { margin: 10mm; }
     body > *:not(#app-workspace) { display: none !important; }
@@ -993,17 +1017,43 @@ function hapusItemFaktur(jenis, idx) {
   renderBon();
 }
 
+function ubahQtyFaktur(jenis, idx, inputEl) {
+  const targetCart = jenis === 'TERIMA' ? cartTerima : cartRetur;
+  const item = targetCart[idx];
+  if (!item) return;
+
+  const newQty = parseFloat(inputEl.value);
+  if (Number.isNaN(newQty) || newQty <= 0) {
+    showToast('Qty tidak valid', 'Jumlah Qty harus lebih dari 0.', 'var(--orange)');
+    inputEl.value = item.qty;
+    return;
+  }
+
+  const master = listBarang.find((b) => String(b.id) === String(item.id_barang));
+  item.qty = newQty;
+  item.qty_base = master ? qtyKeSatuanTerkecil(master, newQty, item.satuan) : newQty;
+  item.total = Math.round(newQty * item.harga);
+  renderBon();
+}
+
+function renderBonRow(c, jenis, idx) {
+  return `<tr>
+    <td class="whitespace-nowrap">
+      <input type="number" min="0.01" step="any" class="bon-qty-input" value="${c.qty}" title="Klik untuk ubah Qty" onfocus="this.select()" onchange="ubahQtyFaktur('${jenis}', ${idx}, this)">
+      <span>${c.satuan}</span>
+    </td>
+    <td>${c.nama}</td>
+    <td class="text-right">${c.harga.toLocaleString('id-ID')}</td>
+    <td class="text-right">${c.total.toLocaleString('id-ID')}</td>
+    <td class="text-center"><button type="button" onclick="hapusItemFaktur('${jenis}', ${idx})">❌</button></td>
+  </tr>`;
+}
+
 function renderBon() {
   let sumTrm = 0;
   const htmlTrm = cartTerima.map((c, idx) => {
     sumTrm += c.total;
-    return `<tr>
-      <td>${c.qty} ${c.satuan}</td>
-      <td>${c.nama}</td>
-      <td class="text-right">${c.harga.toLocaleString('id-ID')}</td>
-      <td class="text-right">${c.total.toLocaleString('id-ID')}</td>
-      <td class="text-center"><button type="button" onclick="hapusItemFaktur('TERIMA', ${idx})">❌</button></td>
-    </tr>`;
+    return renderBonRow(c, 'TERIMA', idx);
   }).join('');
   document.getElementById('tbTerima').innerHTML = htmlTrm || '<tr><td colspan="5" style="color:#999; text-align:center;">Kosong</td></tr>';
   document.getElementById('totTerima').textContent = sumTrm.toLocaleString('id-ID');
@@ -1011,13 +1061,7 @@ function renderBon() {
   let sumRtr = 0;
   const htmlRtr = cartRetur.map((c, idx) => {
     sumRtr += c.total;
-    return `<tr>
-      <td>${c.qty} ${c.satuan}</td>
-      <td>${c.nama}</td>
-      <td class="text-right">${c.harga.toLocaleString('id-ID')}</td>
-      <td class="text-right">${c.total.toLocaleString('id-ID')}</td>
-      <td class="text-center"><button type="button" onclick="hapusItemFaktur('RETUR', ${idx})">❌</button></td>
-    </tr>`;
+    return renderBonRow(c, 'RETUR', idx);
   }).join('');
   document.getElementById('tbRetur').innerHTML = htmlRtr;
   document.getElementById('totRetur').textContent = sumRtr.toLocaleString('id-ID');
@@ -1050,6 +1094,8 @@ async function eksekusiSimpan() {
   btn.disabled = true;
   btn.textContent = 'MENYIMPAN & KONVERSI...';
 
+  const saveGuard = window.NewboardApp.createWriteGuard();
+  const { adjustStoreNumber } = window.NewboardApp;
   try {
     let totalQtyPb = 0, totalRupiahPb = 0;
     for (const item of cartTerima) {
@@ -1070,25 +1116,19 @@ async function eksekusiSimpan() {
         const oldMaster = listBarang.find((item) => String(item.id) === String(oldDetail.barang_id));
         if (!oldMaster) continue;
         const oldQty = Number(oldDetail.qty) || 0;
-        const stockDelta = oldDetail.tipe === 'RETUR' ? oldQty : -oldQty;
-        const { data: currentStock } = await _supabase.from('barang').select('stok_sekarang').eq('id', oldMaster.id).single();
-        await _supabase.from('barang').update({ stok_sekarang: Number(currentStock?.stok_sekarang || 0) + stockDelta }).eq('id', oldMaster.id);
+        const stockDelta = String(oldDetail.status || oldDetail.tipe || '').toUpperCase() === 'RETUR' ? oldQty : -oldQty;
+        await adjustStoreNumber(_supabase, saveGuard, 'barang', oldMaster.id, tokoIdGlobal, 'stok_sekarang', stockDelta);
       }
 
       const oldSupplier = originalPenerimaanData.header.supplier;
       if (oldSupplier) {
         const oldSupplierData = listAgenSupplier.find((item) => item.nama_agen === oldSupplier);
-        const { data: supplierRow } = oldSupplierData
-          ? await _supabase.from('agen').select('saldo_bon').eq('id', oldSupplierData.id).single()
-          : { data: null };
-        const saldoNormal = Number(supplierRow?.saldo_bon || 0) - Number(originalPenerimaanData.header.sisa_bon || 0);
-        const supplierQuery = oldSupplierData
-          ? _supabase.from('agen').update({ saldo_bon: saldoNormal }).eq('id', oldSupplierData.id)
-          : _supabase.from('agen').update({ saldo_bon: saldoNormal }).eq('nama_agen', oldSupplier);
-        await supplierQuery;
+        if (!oldSupplierData) throw new Error('Supplier nota lama tidak ditemukan.');
+        await adjustStoreNumber(_supabase, saveGuard, 'agen', oldSupplierData.id, tokoIdGlobal, 'saldo_bon',
+          -Number(originalPenerimaanData.header.sisa_bon || 0));
       }
 
-      const { error: errHeader } = await _supabase.from('pembelian_header').update({
+      await saveGuard.write(_supabase.from('pembelian_header').update({
         supplier: namaSupplier,
         agen_id: supplierTerpilih?.id || null,
         total_qty: totalQtyPb,
@@ -1096,13 +1136,11 @@ async function eksekusiSimpan() {
         bayar_cash: bayarCash,
         bayar_transfer: bayarTrf,
         sisa_bon: sisaBon
-      }).eq('toko_id', tokoIdGlobal).eq('no_pb', noFakturAktif);
-      if (errHeader) throw new Error('Header: ' + errHeader.message);
+      }).eq('toko_id', tokoIdGlobal).eq('no_pb', noFakturAktif));
 
-      const { error: errDelete } = await _supabase.from('pembelian_detail').delete().eq('toko_id', tokoIdGlobal).eq('no_pb', noFakturAktif);
-      if (errDelete) throw new Error('Hapus detail lama: ' + errDelete.message);
+      await saveGuard.write(_supabase.from('pembelian_detail').delete().eq('toko_id', tokoIdGlobal).eq('no_pb', noFakturAktif));
     } else {
-      const { error: errHeader } = await _supabase.from('pembelian_header').insert([{
+      await saveGuard.write(_supabase.from('pembelian_header').insert([{
         id: noFakturAktif,
         toko_id: tokoIdGlobal,
         no_pb: noFakturAktif,
@@ -1113,18 +1151,16 @@ async function eksekusiSimpan() {
         bayar_cash: bayarCash,
         bayar_transfer: bayarTrf,
         sisa_bon: sisaBon
-      }]);
-      if (errHeader) throw new Error('Header: ' + errHeader.message);
+      }]));
     }
 
     let counter = 1;
     for (const item of cartTerima) {
       const brgMaster = listBarang.find((b) => b.id === item.id_barang);
       const totalPcsKonversi = Number(item.qty_base) || qtyKeSatuanTerkecil(brgMaster, item.qty, item.satuan);
-      const { data: brg } = await _supabase.from('barang').select('stok_sekarang').eq('id', item.id_barang).single();
-      await _supabase.from('barang').update({ stok_sekarang: Number(brg?.stok_sekarang || 0) + totalPcsKonversi }).eq('id', item.id_barang);
+      await adjustStoreNumber(_supabase, saveGuard, 'barang', item.id_barang, tokoIdGlobal, 'stok_sekarang', totalPcsKonversi);
 
-      const { error: errDetail } = await _supabase.from('pembelian_detail').insert([{
+      await saveGuard.write(_supabase.from('pembelian_detail').insert([{
         id: `${noFakturAktif}-D${counter++}`,
         toko_id: tokoIdGlobal,
         no_pb: noFakturAktif,
@@ -1134,17 +1170,15 @@ async function eksekusiSimpan() {
         status: 'TERIMA',
         harga_satuan: item.harga,
         subtotal: item.total
-      }]);
-      if (errDetail) throw new Error('Pembelian Detail: ' + errDetail.message);
+      }]));
     }
 
     for (const item of cartRetur) {
       const brgMaster = listBarang.find((b) => b.id === item.id_barang);
       const totalPcsKonversi = Number(item.qty_base) || qtyKeSatuanTerkecil(brgMaster, item.qty, item.satuan);
-      const { data: brg } = await _supabase.from('barang').select('stok_sekarang').eq('id', item.id_barang).single();
-      await _supabase.from('barang').update({ stok_sekarang: Number(brg?.stok_sekarang || 0) - totalPcsKonversi }).eq('id', item.id_barang);
+      await adjustStoreNumber(_supabase, saveGuard, 'barang', item.id_barang, tokoIdGlobal, 'stok_sekarang', -totalPcsKonversi);
 
-      const { error: errRetur } = await _supabase.from('pembelian_detail').insert([{
+      await saveGuard.write(_supabase.from('pembelian_detail').insert([{
         id: `${noFakturAktif}-R${counter++}`,
         toko_id: tokoIdGlobal,
         no_pb: noFakturAktif,
@@ -1154,14 +1188,13 @@ async function eksekusiSimpan() {
         status: 'RETUR',
         harga_satuan: item.harga,
         subtotal: item.total
-      }]);
-      if (errRetur) throw new Error('Pembelian Retur Detail: ' + errRetur.message);
+      }]));
     }
 
     if (supplierTerpilih && supplierTerpilih.id) {
-      await _supabase.from('agen').update({ saldo_bon: sisaBon }).eq('id', supplierTerpilih.id);
+      await saveGuard.write(_supabase.from('agen').update({ saldo_bon: sisaBon }).eq('id', supplierTerpilih.id).eq('toko_id', tokoIdGlobal));
     } else {
-      await _supabase.from('agen').update({ saldo_bon: sisaBon }).eq('nama_agen', namaSupplier).filter('tipe_agen', 'ilike', '%supplier%');
+      await saveGuard.write(_supabase.from('agen').update({ saldo_bon: sisaBon }).eq('toko_id', tokoIdGlobal).eq('nama_agen', namaSupplier).filter('tipe_agen', 'ilike', '%supplier%'));
     }
 
     btn.textContent = 'MEMBUAT STRUK DIGITAL...';
@@ -1194,9 +1227,9 @@ async function eksekusiSimpan() {
     tutupModalInputBarang();
     await buatGambarLaporan(dataStruk);
   } catch (e) {
-    showToast('Gagal menyimpan', e.message, 'var(--orange)');
+    showToast('Gagal menyimpan', saveGuard.failureMessage(e), 'var(--orange)');
   } finally {
-    btn.disabled = false;
+    btn.disabled = saveGuard.needsReview;
     btn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Simpan &amp; Update Stok</span>';
     lucide.createIcons();
   }
