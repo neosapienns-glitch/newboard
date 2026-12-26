@@ -102,6 +102,33 @@ body {
   overflow: visible;
 }
 
+.app-sidebar-toggle {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--dg);
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.app-sidebar-toggle:hover {
+  background: var(--soft);
+}
+
+body.sidebar-hidden #app-sidebar {
+  display: none;
+}
+
+body.sidebar-hidden .layout,
+body.sidebar-hidden .layout-single {
+  margin-left: 0;
+}
+
 .nav {
   width: 46px;
   height: 46px;
